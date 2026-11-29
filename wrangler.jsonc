@@ -16,6 +16,18 @@
       }
     ]
   },
+  // Used by `wrangler preview` (PR previews). Each Preview gets its own isolated
+  // SignalingServer namespace, so PR previews never share state with production.
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "SIGNALING_SERVER",
+          "class_name": "SignalingServer"
+        }
+      ]
+    }
+  },
   "migrations": [
     {
       "tag": "v1",
