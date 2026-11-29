@@ -1,21 +1,106 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="viewport" content="width=device-width" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Quickshare</title>
+		<meta name="description" content="Share files directly between nearby devices." />
+		<meta name="color-scheme" content="light dark" />
+		<meta name="theme-color" content="#14507f" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#0b2340" media="(prefers-color-scheme: dark)" />
+		<link rel="icon" href="/favicon.ico" sizes="32x32" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<link rel="manifest" href="/manifest.webmanifest" />
+		<meta name="apple-mobile-web-app-title" content="Quickshare" />
 		<script type="module" src="/qr-code/qr-code.esm.js"></script>
 		<style>
+			:root {
+				color-scheme: light dark;
+
+				/* Light: sea mist, sail white, navy ink, brass & rope accents */
+				--sea-bg: #e9f1f7;
+				--sea-bg-deep: #d3e3ef;
+				--surface: #fffdf7;
+				--surface-border: #c9d8e4;
+				--text: #0b2340;
+				--text-muted: #3f5670;
+				--primary: #14507f;
+				--primary-hover: #0b3a63;
+				--on-primary: #ffffff;
+				--brass: #d9a441;
+				--brass-hover: #c58f2c;
+				--on-brass: #0b2340;
+				--rope: #c9a66b;
+				--rope-dark: #9c7a42;
+				--wave: #14507f;
+				--wave-opacity: 0.1;
+				--focus: #b06d00;
+				--danger: #b3261e;
+				--overlay: rgba(6, 20, 42, 0.6);
+				--shadow: 0 4px 14px rgba(11, 35, 64, 0.12);
+				--shadow-lg: 0 12px 32px rgba(11, 35, 64, 0.28);
+			}
+
+			@media (prefers-color-scheme: dark) {
+				:root {
+					/* Dark: deep navy night sea, moonlit sail, glowing brass */
+					--sea-bg: #06142a;
+					--sea-bg-deep: #0b2340;
+					--surface: #0f2a4a;
+					--surface-border: #23466d;
+					--text: #eaf1f8;
+					--text-muted: #a9bdd2;
+					--primary: #7cbcec;
+					--primary-hover: #a3d1f3;
+					--on-primary: #06142a;
+					--brass: #e5b65c;
+					--brass-hover: #f0c878;
+					--on-brass: #06142a;
+					--rope: #b8955a;
+					--rope-dark: #7d6235;
+					--wave: #7cbcec;
+					--wave-opacity: 0.08;
+					--focus: #f5cf7d;
+					--danger: #ff9a8f;
+					--overlay: rgba(0, 6, 16, 0.72);
+					--shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+					--shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+				}
+			}
+
 			body {
-				font-family: -apple-system, system-ui, sans-serif;
+				box-sizing: border-box;
+				font-family: -apple-system, system-ui, "Segoe UI", sans-serif;
 				display: flex;
 				flex-direction: column;
 				align-items: center;
 				justify-content: center;
 				min-height: 100vh;
+				min-height: 100dvh;
 				margin: 0;
-				background-color: #f8f9fa;
+				padding: 0 16px 120px;
+				color: var(--text);
+				background-color: var(--sea-bg);
+				background-image: linear-gradient(180deg, var(--sea-bg) 0%, var(--sea-bg-deep) 100%);
+				background-attachment: fixed;
 			}
+
+			/* Subtle rolling swell along the bottom of the viewport */
+			body::before {
+				content: "";
+				position: fixed;
+				left: 0;
+				right: 0;
+				bottom: 0;
+				height: 72px;
+				z-index: -1;
+				pointer-events: none;
+				background-color: var(--wave);
+				opacity: var(--wave-opacity);
+				-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 48' preserveAspectRatio='none'%3E%3Cpath d='M0 16 C 30 0, 90 32, 120 16 S 210 0, 240 16 V48 H0 Z'/%3E%3C/svg%3E") repeat-x bottom / 240px 100%;
+				mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 48' preserveAspectRatio='none'%3E%3Cpath d='M0 16 C 30 0, 90 32, 120 16 S 210 0, 240 16 V48 H0 Z'/%3E%3C/svg%3E") repeat-x bottom / 240px 100%;
+			}
+
 			header {
 				display: flex;
 				flex-direction: column;
@@ -24,25 +109,65 @@
 				margin-top: 20px;
 				margin-bottom: 20px;
 			}
+			.brand {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+			}
+			.brand img {
+				width: 44px;
+				height: 44px;
+				border-radius: 10px;
+				box-shadow: var(--shadow);
+			}
 			h1 {
 				margin: 0;
+				font-size: clamp(1.75rem, 5vw, 2.25rem);
+				letter-spacing: 0.02em;
+				color: var(--text);
 			}
+			/* Twisted-rope rule under the title */
+			.rope {
+				width: min(220px, 60vw);
+				height: 6px;
+				border-radius: 3px;
+				background: repeating-linear-gradient(
+					-45deg,
+					var(--rope) 0 4px,
+					var(--rope-dark) 4px 6px
+				);
+			}
+
+			:global(button) {
+				font: inherit;
+			}
+			:global(button:focus-visible),
+			:global(input:focus-visible),
+			:global(a:focus-visible) {
+				outline: 3px solid var(--focus);
+				outline-offset: 3px;
+			}
+
 			.qr-share-btn {
-				background: #28a745;
-				color: white;
-				border: none;
+				background: var(--brass);
+				color: var(--on-brass);
+				border: 2px solid var(--rope-dark);
 				padding: 10px 20px;
-				border-radius: 20px;
+				border-radius: 999px;
 				font-size: 15px;
-				font-weight: 600;
+				font-weight: 700;
 				cursor: pointer;
 				display: inline-flex;
 				align-items: center;
 				gap: 8px;
-				transition: background-color 0.2s;
+				box-shadow: var(--shadow);
+				transition: background-color 0.2s, transform 0.1s;
 			}
 			.qr-share-btn:hover {
-				background: #218838;
+				background: var(--brass-hover);
+			}
+			.qr-share-btn:active {
+				transform: translateY(1px);
 			}
 			.header-actions {
 				display: flex;
@@ -51,10 +176,11 @@
 				gap: 12px;
 			}
 			.qr-scan-btn {
-				background: #6f42c1;
+				background: var(--primary);
+				color: var(--on-primary);
 			}
 			.qr-scan-btn:hover {
-				background: #59359a;
+				background: var(--primary-hover);
 			}
 			.scan-viewport {
 				position: relative;
@@ -64,6 +190,7 @@
 				border-radius: 12px;
 				overflow: hidden;
 				background: #000;
+				border: 3px solid var(--rope);
 			}
 			#scan-video {
 				width: 100%;
@@ -74,61 +201,91 @@
 			.scan-frame {
 				position: absolute;
 				inset: 15%;
-				border: 3px solid rgba(255, 255, 255, 0.85);
+				border: 3px solid var(--brass);
 				border-radius: 12px;
-				box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+				box-shadow: 0 0 0 9999px rgba(6, 20, 42, 0.4);
 				pointer-events: none;
 			}
 			.scan-status {
 				margin: 16px 0 0 0;
 				text-align: center;
-				color: #555;
+				color: var(--text-muted);
 				font-size: 14px;
 				min-height: 2.5em;
 			}
 			.scan-status.error {
-				color: #c0392b;
+				color: var(--danger);
 			}
+
 			#peers-container {
 				display: flex;
 				flex-wrap: wrap;
 				gap: 24px;
 				justify-content: center;
-				padding: 20px;
+				align-items: flex-start;
+				align-content: flex-start;
+				padding: 20px 0;
 				flex: 1;
+				width: 100%;
+				max-width: 960px;
+				color: var(--text-muted);
 			}
-			.peer-card {
-				background: white;
+			/* Peer cards are rendered at runtime by main.ts, so they need global selectors */
+			:global(.peer-card) {
+				background: var(--surface);
+				color: var(--text);
 				padding: 24px;
 				border-radius: 16px;
-				box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+				border: 1px solid var(--surface-border);
+				border-top: 4px solid var(--brass);
+				box-shadow: var(--shadow);
 				display: flex;
 				flex-direction: column;
 				align-items: center;
 				width: 160px;
 			}
-			.peer-icon { font-size: 48px; }
-			.peer-name { font-weight: bold; margin: 12px 0; }
-			.send-btn {
-				background: #007bff;
-				color: white;
+			:global(.peer-icon) { font-size: 48px; }
+			:global(.peer-name) {
+				font-weight: bold;
+				margin: 12px 0;
+				text-align: center;
+				overflow-wrap: anywhere;
+			}
+			:global(.send-btn) {
+				background: var(--primary);
+				color: var(--on-primary);
 				border: none;
 				padding: 8px 16px;
-				border-radius: 20px;
+				border-radius: 999px;
+				font-weight: 600;
 				cursor: pointer;
+				transition: background-color 0.2s;
 			}
+			:global(.send-btn:hover) {
+				background: var(--primary-hover);
+			}
+
 			#my-info {
 				position: fixed;
 				bottom: 20px;
+				left: 16px;
+				right: 16px;
 				text-align: center;
+				color: var(--text-muted);
 			}
+			#my-info p {
+				margin: 0 0 4px;
+				color: var(--text);
+				font-weight: 600;
+			}
+
 			.modal-overlay {
 				position: fixed;
 				top: 0;
 				left: 0;
 				width: 100vw;
 				height: 100vh;
-				background: rgba(0, 0, 0, 0.5);
+				background: var(--overlay);
 				display: flex;
 				align-items: center;
 				justify-content: center;
@@ -142,10 +299,13 @@
 				pointer-events: auto;
 			}
 			.modal-card {
-				background: white;
+				background: var(--surface);
+				color: var(--text);
 				padding: 28px;
 				border-radius: 16px;
-				box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+				border: 1px solid var(--surface-border);
+				border-top: 4px solid var(--brass);
+				box-shadow: var(--shadow-lg);
 				display: flex;
 				flex-direction: column;
 				align-items: center;
@@ -155,56 +315,86 @@
 			}
 			.modal-close {
 				position: absolute;
-				top: 12px;
-				right: 16px;
+				top: 8px;
+				right: 10px;
+				width: 36px;
+				height: 36px;
+				display: flex;
+				align-items: center;
+				justify-content: center;
 				background: transparent;
 				border: none;
+				border-radius: 50%;
 				font-size: 24px;
+				line-height: 1;
 				cursor: pointer;
-				color: #666;
+				color: var(--text-muted);
+			}
+			.modal-close:hover {
+				color: var(--text);
+				background: var(--sea-bg);
 			}
 			.modal-title {
 				margin: 0 0 16px 0;
 				font-size: 20px;
-				color: #333;
+				color: var(--text);
 			}
+			/* QR stays dark-on-white in every theme so it remains scannable */
 			.qr-container {
 				margin: 12px 0;
 				display: flex;
 				justify-content: center;
 				align-items: center;
-				width: 200px;
-				height: 200px;
+				box-sizing: border-box;
+				width: 230px;
+				height: 230px;
+				padding: 12px;
+				background: #ffffff;
+				border-radius: 12px;
+				border: 3px solid var(--rope);
 			}
 			qr-code {
 				width: 200px;
 				height: 200px;
 			}
 			.copy-btn {
-				background: #007bff;
-				color: white;
+				background: var(--primary);
+				color: var(--on-primary);
 				border: none;
 				padding: 10px 20px;
-				border-radius: 20px;
+				border-radius: 999px;
 				font-weight: bold;
 				cursor: pointer;
 				margin-top: 16px;
 				width: 100%;
+				transition: background-color 0.2s;
 			}
 			.copy-btn:hover {
-				background: #0056b3;
+				background: var(--primary-hover);
+			}
+
+			@media (prefers-reduced-motion: reduce) {
+				*,
+				*::before,
+				*::after {
+					transition: none !important;
+				}
 			}
 		</style>
 	</head>
 	<body>
 		<header>
-			<h1>Quickshare</h1>
+			<div class="brand">
+				<img src="/icons/icon.svg" alt="" width="44" height="44" />
+				<h1>Quickshare</h1>
+			</div>
+			<div class="rope" aria-hidden="true"></div>
 			<div class="header-actions">
 				<button id="share-qr-btn" class="qr-share-btn">
-					<span>📷</span> Share via QR Code
+					<span aria-hidden="true">📷</span> Share via QR Code
 				</button>
 				<button id="scan-qr-btn" class="qr-share-btn qr-scan-btn">
-					<span>🔍</span> Scan QR Code
+					<span aria-hidden="true">🔍</span> Scan QR Code
 				</button>
 			</div>
 		</header>
@@ -215,9 +405,9 @@
 		</div>
 
 		<div id="qr-modal" class="modal-overlay">
-			<div class="modal-card">
-				<button id="modal-close-btn" class="modal-close">&times;</button>
-				<h2 class="modal-title">Scan QR Code</h2>
+			<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+				<button id="modal-close-btn" class="modal-close" aria-label="Close">&times;</button>
+				<h2 id="qr-modal-title" class="modal-title">Scan QR Code</h2>
 				<div class="qr-container">
 					<qr-code id="qr-code-element" contents=""></qr-code>
 				</div>
@@ -226,14 +416,14 @@
 		</div>
 
 		<div id="scan-modal" class="modal-overlay">
-			<div class="modal-card">
+			<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="scan-modal-title">
 				<button id="scan-close-btn" class="modal-close" aria-label="Close">&times;</button>
-				<h2 class="modal-title">Scan a Quickshare QR Code</h2>
+				<h2 id="scan-modal-title" class="modal-title">Scan a Quickshare QR Code</h2>
 				<div class="scan-viewport">
 					<video id="scan-video" playsinline muted></video>
 					<div class="scan-frame"></div>
 				</div>
-				<p id="scan-status" class="scan-status">Point your camera at a Quickshare QR code.</p>
+				<p id="scan-status" class="scan-status" aria-live="polite">Point your camera at a Quickshare QR code.</p>
 			</div>
 		</div>
 

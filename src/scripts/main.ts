@@ -419,3 +419,13 @@ class QuickshareApp {
 }
 
 new QuickshareApp();
+
+// Offline support for the static app shell. Only in production builds: the
+// service worker (with its precache manifest) is generated at build time.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {
+            console.error('Service worker registration failed:', err);
+        });
+    });
+}

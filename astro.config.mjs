@@ -4,6 +4,7 @@ import { defineConfig } from 'astro/config';
 import { generateRadixColorsSassFunctions } from "./lib/plugins/sass/radix-ui-colors/generateRadixColorsSassCustomFunction";
 import remarkEmdash from './lib/plugins/remark/emdash.js';
 import rawFonts from './lib/plugins/vite/rawFonts.js';
+import serviceWorker from './src/integrations/serviceWorker.ts';
 
 // https://astro.build/config
 export default defineConfig({
@@ -18,6 +19,7 @@ export default defineConfig({
       enabled: true,
     }
   }),
+  integrations: [serviceWorker()],
   markdown: {
     remarkPlugins: [remarkEmdash],
   },
