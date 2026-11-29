@@ -1,14 +1,14 @@
-// Generates Quickshare's app icons, favicons and PWA icon set.
+// Draws Quickshare's icon SVGs.
 //
 //   pnpm icons
 //
-// The SVG sources are built from a shared anchor motif below and written to
-// public/, then rasterized to PNG (and a multi-size favicon.ico) with sharp.
-// The generated files are committed, so this only needs re-running when the
-// design changes.
+// The SVGs are built from a shared anchor motif below and written to public/.
+// `pnpm icons` then runs `pnpm generate-pwa-assets`, which rasterizes
+// public/icons/icon-maskable.svg into the PNG icons and favicon.ico (see
+// pwa-assets.config.ts). The generated files are committed, so this only needs
+// re-running when the design changes.
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import sharp from "sharp";
 
 const publicDir = fileURLToPath(new URL("../public/", import.meta.url));
 const iconsDir = fileURLToPath(new URL("../public/icons/", import.meta.url));
@@ -78,52 +78,9 @@ const faviconSvg = svg(`
     ${anchor}
   </g>`);
 
-async function png(source, size, out) {
-  await sharp(Buffer.from(source), { density: 144 })
-    .resize(size, size)
-    .png({ compressionLevel: 9 })
-    .toFile(out);
-}
-
-// Minimal ICO writer embedding PNG images (supported by all modern browsers).
-async function ico(source, sizes, out) {
-  const images = await Promise.all(
-    sizes.map((size) =>
-      sharp(Buffer.from(source), { density: 144 }).resize(size, size).png().toBuffer(),
-    ),
-  );
-  const header = Buffer.alloc(6 + 16 * images.length);
-  header.writeUInt16LE(0, 0);
-  header.writeUInt16LE(1, 2);
-  header.writeUInt16LE(images.length, 4);
-  let offset = header.length;
-  images.forEach((img, i) => {
-    const e = 6 + 16 * i;
-    header.writeUInt8(sizes[i] >= 256 ? 0 : sizes[i], e);
-    header.writeUInt8(sizes[i] >= 256 ? 0 : sizes[i], e + 1);
-    header.writeUInt8(0, e + 2);
-    header.writeUInt8(0, e + 3);
-    header.writeUInt16LE(1, e + 4);
-    header.writeUInt16LE(32, e + 6);
-    header.writeUInt32LE(img.length, e + 8);
-    header.writeUInt32LE(offset, e + 12);
-    offset += img.length;
-  });
-  await writeFile(out, Buffer.concat([header, ...images]));
-}
-
 await mkdir(iconsDir, { recursive: true });
 await writeFile(`${iconsDir}icon.svg`, iconSvg);
 await writeFile(`${iconsDir}icon-maskable.svg`, maskableSvg);
 await writeFile(`${publicDir}favicon.svg`, faviconSvg);
 
-await png(iconSvg, 192, `${iconsDir}icon-192.png`);
-await png(iconSvg, 512, `${iconsDir}icon-512.png`);
-await png(maskableSvg, 192, `${iconsDir}icon-maskable-192.png`);
-await png(maskableSvg, 512, `${iconsDir}icon-maskable-512.png`);
-// Apple applies its own corner mask, so use the full-bleed artwork.
-await png(maskableSvg, 180, `${publicDir}apple-touch-icon.png`);
-await png(faviconSvg, 32, `${publicDir}favicon-32.png`);
-await ico(faviconSvg, [16, 32, 48], `${publicDir}favicon.ico`);
-
-console.log("Icons written to public/ and public/icons/");
+console.log("Icon SVGs written to public/ and public/icons/");
