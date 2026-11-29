@@ -14,10 +14,22 @@ on:
     types:
       - opened
       - synchronize
+      - reopened
+      - closed # Used to delete the PR's Preview
   workflow_dispatch: # Allows running this workflow manually
+
+concurrency:
+  group: deploy-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# PRs use `wrangler preview`, which gives each PR its own Preview (named pr-<number>)
+# with an isolated Durable Object namespace. `wrangler versions upload --preview-alias`
+# doesn't work here: Cloudflare doesn't generate preview URLs for Workers that
+# implement a Durable Object. The Preview is deleted when the PR closes.
 
 jobs:
   build:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
@@ -96,14 +108,24 @@ jobs:
 
       - name: Deploy to Cloudflare (pull request)
         id: deploy-pr
-        if: github.event_name == 'pull_request' # wrangler versions upload for PRs
-        run: npx wrangler versions upload --preview-alias=${{ steps.extract_vars.outputs.slugified_branch }}
+        if: github.event_name == 'pull_request' # wrangler preview for PRs (supports Durable Objects)
+        run: |
+          set -o pipefail
+          npx wrangler preview --name "pr-${PR_NUMBER}" --json
+          url=$(jq -r 'select(.type == "preview") | (.preview_urls, .deployment_urls) | if type == "array" then .[0] else . end | strings' "$WRANGLER_OUTPUT_FILE_PATH" | head -1)
+          if [ -z "$url" ]; then
+            echo "::error::wrangler preview did not report a Preview URL"
+            exit 1
+          fi
+          echo "url=${url}" >> $GITHUB_OUTPUT
         env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Add preview URL to pull request
-        if: github.event_name == 'pull_request' && steps.build_site.outputs.result == 'built'
+        if: github.event_name == 'pull_request' && steps.deploy-pr.outputs.url != ''
         uses: thollander/actions-comment-pull-request@24bffb9b452ba05a4f3f77933840a6a841d1b32b
         with:
           comment-tag: deploy_preview
@@ -113,6 +135,23 @@ jobs:
 
             | Name                    | Result |
             | ----------------------- | - |
-            | **Preview URL**:        | https://${{ steps.extract_vars.outputs.slugified_branch }}-quickshare.tmercer.workers.dev |
+            | **Preview URL**:        | ${{ steps.deploy-pr.outputs.url }} |
             | **Last commit:**        | `${{ steps.extract_vars.outputs.sha_short }}` |
             | **Deployed at**:        | `${{ steps.extract_vars.outputs.datetime }}` |
+
+  cleanup-preview:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4 # wrangler preview delete reads the Worker name from wrangler.jsonc
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Delete PR Preview
+        run: npx --yes wrangler@^4.169.0 preview delete --name "pr-${PR_NUMBER}" --skip-confirmation || echo "Preview already gone"
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
