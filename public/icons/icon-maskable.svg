@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14507f"/>
+      <stop offset="1" stop-color="#0b2340"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sea)"/>
+  
+  <path d="M0 448 C 64 420, 128 476, 192 448 S 320 420, 384 448 S 480 476, 512 452 V512 H0 Z" fill="#2a6ea6" opacity="0.45"/>
+  <path d="M0 476 C 64 452, 128 500, 192 476 S 320 452, 384 476 S 480 500, 512 480 V512 H0 Z" fill="#2a6ea6" opacity="0.6"/>
+  <g transform="translate(256 256) scale(0.8) translate(-256 -256)">
+    
+  <circle cx="256" cy="256" r="226" fill="none" stroke="#d9a441" stroke-width="10" stroke-dasharray="16 8" opacity="0.9"/>
+    
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="256" cy="116" r="30" stroke="#d9a441" stroke-width="24"/>
+    <path d="M256 150 V418" stroke="#f7f3e8" stroke-width="30"/>
+    <path d="M184 198 H328" stroke="#f7f3e8" stroke-width="28"/>
+    <path d="M128 296 A128 128 0 0 0 384 296" stroke="#f7f3e8" stroke-width="28"/>
+  </g>
+  <g fill="#f7f3e8">
+    <path d="M128 228 L90 306 L166 306 Z"/>
+    <path d="M384 228 L346 306 L422 306 Z"/>
+  </g>
+  </g>
+</svg>
