@@ -17,54 +17,44 @@
 			:root {
 				color-scheme: light dark;
 
-				/* Light: sea mist, sail white, navy ink, brass & rope accents */
-				--sea-bg: #e9f1f7;
-				--sea-bg-deep: #d3e3ef;
-				--surface: #fffdf7;
-				--surface-border: #c9d8e4;
+				/* Light: sea mist, sail white, navy ink */
+				--bg: #f4f7fa;
+				--surface: #ffffff;
+				--border: #dde5ec;
 				--text: #0b2340;
-				--text-muted: #3f5670;
+				--text-muted: #4a5f75;
 				--primary: #14507f;
-				--primary-hover: #0b3a63;
+				--primary-hover: #0f3f66;
 				--on-primary: #ffffff;
-				--brass: #d9a441;
-				--brass-hover: #c58f2c;
-				--on-brass: #0b2340;
-				--rope: #c9a66b;
-				--rope-dark: #9c7a42;
+				--subtle-hover: #e9f0f6;
 				--wave: #14507f;
-				--wave-opacity: 0.1;
-				--focus: #b06d00;
+				--wave-opacity: 0.05;
+				--focus: #b06d00; /* brass */
 				--danger: #b3261e;
-				--overlay: rgba(6, 20, 42, 0.6);
-				--shadow: 0 4px 14px rgba(11, 35, 64, 0.12);
-				--shadow-lg: 0 12px 32px rgba(11, 35, 64, 0.28);
+				--overlay: rgba(11, 35, 64, 0.45);
+				--shadow: 0 1px 3px rgba(11, 35, 64, 0.06);
+				--shadow-lg: 0 10px 30px rgba(11, 35, 64, 0.18);
 			}
 
 			@media (prefers-color-scheme: dark) {
 				:root {
-					/* Dark: deep navy night sea, moonlit sail, glowing brass */
-					--sea-bg: #06142a;
-					--sea-bg-deep: #0b2340;
-					--surface: #0f2a4a;
-					--surface-border: #23466d;
-					--text: #eaf1f8;
-					--text-muted: #a9bdd2;
+					/* Dark: deep navy night sea */
+					--bg: #0a1628;
+					--surface: #10203a;
+					--border: #1f3352;
+					--text: #e8eef5;
+					--text-muted: #9fb2c7;
 					--primary: #7cbcec;
-					--primary-hover: #a3d1f3;
-					--on-primary: #06142a;
-					--brass: #e5b65c;
-					--brass-hover: #f0c878;
-					--on-brass: #06142a;
-					--rope: #b8955a;
-					--rope-dark: #7d6235;
+					--primary-hover: #9ccdf2;
+					--on-primary: #0a1628;
+					--subtle-hover: #16294a;
 					--wave: #7cbcec;
-					--wave-opacity: 0.08;
-					--focus: #f5cf7d;
+					--wave-opacity: 0.05;
+					--focus: #e5b65c; /* brass */
 					--danger: #ff9a8f;
-					--overlay: rgba(0, 6, 16, 0.72);
-					--shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-					--shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+					--overlay: rgba(0, 6, 16, 0.65);
+					--shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+					--shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.5);
 				}
 			}
 
@@ -80,62 +70,48 @@
 				margin: 0;
 				padding: 0 16px 120px;
 				color: var(--text);
-				background-color: var(--sea-bg);
-				background-image: linear-gradient(180deg, var(--sea-bg) 0%, var(--sea-bg-deep) 100%);
-				background-attachment: fixed;
+				background-color: var(--bg);
 			}
 
-			/* Subtle rolling swell along the bottom of the viewport */
+			/* A faint swell along the bottom of the viewport */
 			body::before {
 				content: "";
 				position: fixed;
 				left: 0;
 				right: 0;
 				bottom: 0;
-				height: 72px;
+				height: 48px;
 				z-index: -1;
 				pointer-events: none;
 				background-color: var(--wave);
 				opacity: var(--wave-opacity);
-				-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 48' preserveAspectRatio='none'%3E%3Cpath d='M0 16 C 30 0, 90 32, 120 16 S 210 0, 240 16 V48 H0 Z'/%3E%3C/svg%3E") repeat-x bottom / 240px 100%;
-				mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 48' preserveAspectRatio='none'%3E%3Cpath d='M0 16 C 30 0, 90 32, 120 16 S 210 0, 240 16 V48 H0 Z'/%3E%3C/svg%3E") repeat-x bottom / 240px 100%;
+				-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 48' preserveAspectRatio='none'%3E%3Cpath d='M0 16 C 30 0, 90 32, 120 16 S 210 0, 240 16 V48 H0 Z'/%3E%3C/svg%3E") repeat-x bottom / 320px 100%;
+				mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 48' preserveAspectRatio='none'%3E%3Cpath d='M0 16 C 30 0, 90 32, 120 16 S 210 0, 240 16 V48 H0 Z'/%3E%3C/svg%3E") repeat-x bottom / 320px 100%;
 			}
 
 			header {
 				display: flex;
 				flex-direction: column;
 				align-items: center;
-				gap: 12px;
+				gap: 16px;
 				margin-top: 20px;
 				margin-bottom: 20px;
 			}
 			.brand {
 				display: flex;
 				align-items: center;
-				gap: 12px;
+				gap: 10px;
 			}
 			.brand img {
-				width: 44px;
-				height: 44px;
-				border-radius: 10px;
-				box-shadow: var(--shadow);
+				width: 36px;
+				height: 36px;
+				border-radius: 8px;
 			}
 			h1 {
 				margin: 0;
-				font-size: clamp(1.75rem, 5vw, 2.25rem);
-				letter-spacing: 0.02em;
+				font-size: clamp(1.6rem, 5vw, 2rem);
+				font-weight: 700;
 				color: var(--text);
-			}
-			/* Twisted-rope rule under the title */
-			.rope {
-				width: min(220px, 60vw);
-				height: 6px;
-				border-radius: 3px;
-				background: repeating-linear-gradient(
-					-45deg,
-					var(--rope) 0 4px,
-					var(--rope-dark) 4px 6px
-				);
 			}
 
 			:global(button) {
@@ -149,25 +125,22 @@
 			}
 
 			.qr-share-btn {
-				background: var(--brass);
-				color: var(--on-brass);
-				border: 2px solid var(--rope-dark);
-				padding: 10px 20px;
+				background: var(--primary);
+				color: var(--on-primary);
+				border: 1px solid var(--primary);
+				padding: 9px 18px;
 				border-radius: 999px;
 				font-size: 15px;
-				font-weight: 700;
+				font-weight: 600;
 				cursor: pointer;
 				display: inline-flex;
 				align-items: center;
 				gap: 8px;
-				box-shadow: var(--shadow);
-				transition: background-color 0.2s, transform 0.1s;
+				transition: background-color 0.15s, border-color 0.15s;
 			}
 			.qr-share-btn:hover {
-				background: var(--brass-hover);
-			}
-			.qr-share-btn:active {
-				transform: translateY(1px);
+				background: var(--primary-hover);
+				border-color: var(--primary-hover);
 			}
 			.header-actions {
 				display: flex;
@@ -175,12 +148,15 @@
 				justify-content: center;
 				gap: 12px;
 			}
+			/* Secondary action: outlined */
 			.qr-scan-btn {
-				background: var(--primary);
-				color: var(--on-primary);
+				background: transparent;
+				color: var(--primary);
+				border-color: var(--border);
 			}
 			.qr-scan-btn:hover {
-				background: var(--primary-hover);
+				background: var(--subtle-hover);
+				border-color: var(--border);
 			}
 			.scan-viewport {
 				position: relative;
@@ -190,7 +166,6 @@
 				border-radius: 12px;
 				overflow: hidden;
 				background: #000;
-				border: 3px solid var(--rope);
 			}
 			#scan-video {
 				width: 100%;
@@ -201,9 +176,9 @@
 			.scan-frame {
 				position: absolute;
 				inset: 15%;
-				border: 3px solid var(--brass);
+				border: 2px solid rgba(255, 255, 255, 0.85);
 				border-radius: 12px;
-				box-shadow: 0 0 0 9999px rgba(6, 20, 42, 0.4);
+				box-shadow: 0 0 0 9999px rgba(10, 22, 40, 0.35);
 				pointer-events: none;
 			}
 			.scan-status {
@@ -235,9 +210,8 @@
 				background: var(--surface);
 				color: var(--text);
 				padding: 24px;
-				border-radius: 16px;
-				border: 1px solid var(--surface-border);
-				border-top: 4px solid var(--brass);
+				border-radius: 14px;
+				border: 1px solid var(--border);
 				box-shadow: var(--shadow);
 				display: flex;
 				flex-direction: column;
@@ -246,7 +220,7 @@
 			}
 			:global(.peer-icon) { font-size: 48px; }
 			:global(.peer-name) {
-				font-weight: bold;
+				font-weight: 600;
 				margin: 12px 0;
 				text-align: center;
 				overflow-wrap: anywhere;
@@ -255,11 +229,11 @@
 				background: var(--primary);
 				color: var(--on-primary);
 				border: none;
-				padding: 8px 16px;
+				padding: 7px 16px;
 				border-radius: 999px;
 				font-weight: 600;
 				cursor: pointer;
-				transition: background-color 0.2s;
+				transition: background-color 0.15s;
 			}
 			:global(.send-btn:hover) {
 				background: var(--primary-hover);
@@ -276,7 +250,7 @@
 			#my-info p {
 				margin: 0 0 4px;
 				color: var(--text);
-				font-weight: 600;
+				font-weight: 500;
 			}
 
 			.modal-overlay {
@@ -303,8 +277,7 @@
 				color: var(--text);
 				padding: 28px;
 				border-radius: 16px;
-				border: 1px solid var(--surface-border);
-				border-top: 4px solid var(--brass);
+				border: 1px solid var(--border);
 				box-shadow: var(--shadow-lg);
 				display: flex;
 				flex-direction: column;
@@ -332,11 +305,12 @@
 			}
 			.modal-close:hover {
 				color: var(--text);
-				background: var(--sea-bg);
+				background: var(--subtle-hover);
 			}
 			.modal-title {
 				margin: 0 0 16px 0;
-				font-size: 20px;
+				font-size: 18px;
+				font-weight: 600;
 				color: var(--text);
 			}
 			/* QR stays dark-on-white in every theme so it remains scannable */
@@ -351,7 +325,7 @@
 				padding: 12px;
 				background: #ffffff;
 				border-radius: 12px;
-				border: 3px solid var(--rope);
+				border: 1px solid var(--border);
 			}
 			qr-code {
 				width: 200px;
@@ -363,11 +337,11 @@
 				border: none;
 				padding: 10px 20px;
 				border-radius: 999px;
-				font-weight: bold;
+				font-weight: 600;
 				cursor: pointer;
 				margin-top: 16px;
 				width: 100%;
-				transition: background-color 0.2s;
+				transition: background-color 0.15s;
 			}
 			.copy-btn:hover {
 				background: var(--primary-hover);
@@ -388,7 +362,6 @@
 				<img src="/icons/icon.svg" alt="" width="44" height="44" />
 				<h1>Quickshare</h1>
 			</div>
-			<div class="rope" aria-hidden="true"></div>
 			<div class="header-actions">
 				<button id="share-qr-btn" class="qr-share-btn">
 					<span aria-hidden="true">📷</span> Share via QR Code
