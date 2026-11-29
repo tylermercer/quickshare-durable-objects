@@ -19,6 +19,10 @@ The `astro.config.mjs` file contains the Astro project configuration. Key things
 - **Markdown**: A custom `remark-emdash` plugin is used to turn triple-hyphens into emdashes.
 - **Vite Configuration**: Includes settings for raw font loading (used for OG images), and SSR external dependencies (to allow OG image generation at build time)
 
+## Icons (`pnpm icons`)
+
+`scripts/generate-icons.mjs` draws the icon SVGs (`public/favicon.svg`, `public/icons/icon.svg`, `public/icons/icon-maskable.svg`). `pnpm icons` runs it and then `pnpm generate-pwa-assets`, which uses `@vite-pwa/assets-generator` (`pwa-assets.config.ts`) to generate `favicon.ico`, the manifest PNGs and the Apple touch icon from `icon-maskable.svg` into `public/icons/`. Commit the results.
+
 ## Utility Functions (src/utils)
 
 The `src/utils` directory contains various helper and utility functions, with each function typically residing in its own TypeScript file.
