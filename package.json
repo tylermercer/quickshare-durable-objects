@@ -16,6 +16,7 @@
     "bezier-easing": "^2.1.0",
     "colorjs.io": "^0.5.2",
     "immutable": "^5.1.4",
+    "jsqr": "1.4.0",
     "sass": "^1.63.6",
     "satori": "^0.12.1",
     "satori-html": "^0.3.2",
