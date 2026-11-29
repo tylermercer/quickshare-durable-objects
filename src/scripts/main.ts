@@ -1,3 +1,5 @@
+import { QrScanner, extractRoomId } from './qrScanner';
+
 type Peer = {
     id: string;
     name: string;
@@ -27,6 +29,11 @@ class PeerConnection {
         this.pc.ondatachannel = (e) => {
             this.setupDataChannel(e.channel);
         };
+    }
+
+    close() {
+        this.dc?.close();
+        this.pc.close();
     }
 
     async handleSignal(signal: any) {
@@ -141,6 +148,9 @@ class QuickshareApp {
     constructor() {
         this.connect();
         this.setupModal();
+        this.setupScanner();
+        // Back/forward after a scanned room switch: follow the URL's room
+        window.addEventListener('popstate', () => this.reconnect());
     }
 
     private connect() {
@@ -152,9 +162,12 @@ class QuickshareApp {
         this.ws = new WebSocket(wsUrl);
         this.ws.onopen = () => this.startPingTimer();
         this.ws.onmessage = (e) => this.handleMessage(JSON.parse(e.data));
-        this.ws.onclose = () => {
+        const ws = this.ws;
+        ws.onclose = () => {
             this.stopPingTimer();
-            setTimeout(() => this.connect(), 3000);
+            // Only auto-reconnect if this socket is still the current one
+            // (joinRoom() replaces it deliberately).
+            if (this.ws === ws) setTimeout(() => this.connect(), 3000);
         };
         this.ws.onerror = () => {
             this.stopPingTimer();
@@ -246,6 +259,100 @@ class QuickshareApp {
                 console.error('Failed to copy link:', err);
             }
         });
+    }
+
+    private setupScanner() {
+        const modal = document.getElementById('scan-modal');
+        const scanBtn = document.getElementById('scan-qr-btn');
+        const closeBtn = document.getElementById('scan-close-btn');
+        const video = document.getElementById('scan-video') as HTMLVideoElement | null;
+        const status = document.getElementById('scan-status');
+        if (!modal || !scanBtn || !video || !status) return;
+
+        const scanner = new QrScanner(video);
+        const defaultStatus = status.textContent ?? '';
+        const setStatus = (text: string, isError = false) => {
+            status.textContent = text;
+            status.classList.toggle('error', isError);
+        };
+
+        const close = () => {
+            scanner.stop();
+            modal.classList.remove('open');
+        };
+
+        scanBtn.addEventListener('click', async () => {
+            setStatus(defaultStatus);
+            modal.classList.add('open');
+            try {
+                await scanner.start((text) => {
+                    const roomId = extractRoomId(text);
+                    let sameOrigin = false;
+                    try {
+                        sameOrigin = new URL(text.trim()).origin === window.location.origin;
+                    } catch { /* not a URL */ }
+
+                    if (!roomId) {
+                        setStatus("That QR code isn't a Quickshare room link.", true);
+                        return false;
+                    }
+                    if (!sameOrigin) {
+                        setStatus('That QR code is for a different Quickshare site.', true);
+                        return false;
+                    }
+                    close();
+                    this.joinRoom(roomId);
+                    return true;
+                });
+            } catch (err: any) {
+                console.error('Failed to start QR scanner:', err);
+                const message = err?.name === 'NotAllowedError'
+                    ? 'Camera permission was denied. Allow camera access to scan QR codes.'
+                    : err?.name === 'NotFoundError'
+                        ? 'No camera was found on this device.'
+                        : err?.message || 'Could not start the camera.';
+                setStatus(message, true);
+            }
+        });
+
+        closeBtn?.addEventListener('click', close);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) close();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.classList.contains('open')) close();
+        });
+        // Release the camera if the user switches away from the tab
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && modal.classList.contains('open')) close();
+        });
+    }
+
+    /** Switches to a different room without reloading the page. */
+    private joinRoom(roomId: string) {
+        if (roomId === this.roomId) return;
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', roomId);
+        history.pushState(null, '', url);
+        this.reconnect();
+    }
+
+    /** Drops all peers and reconnects using the room in the current URL. */
+    private reconnect() {
+        this.connections.forEach((conn) => conn.close());
+        this.connections.clear();
+        this.peers.clear();
+        this.roomId = null;
+        this.render();
+
+        const myNameEl = document.getElementById('my-name');
+        if (myNameEl) myNameEl.textContent = 'Joining room...';
+
+        const oldWs = this.ws;
+        this.ws = null; // prevents the old socket's onclose from reconnecting
+        oldWs?.close();
+        this.connect();
     }
 
     private addPeer(peer: Peer) {

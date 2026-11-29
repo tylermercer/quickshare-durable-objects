@@ -44,6 +44,51 @@
 			.qr-share-btn:hover {
 				background: #218838;
 			}
+			.header-actions {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 12px;
+			}
+			.qr-scan-btn {
+				background: #6f42c1;
+			}
+			.qr-scan-btn:hover {
+				background: #59359a;
+			}
+			.scan-viewport {
+				position: relative;
+				width: 260px;
+				max-width: 100%;
+				aspect-ratio: 1;
+				border-radius: 12px;
+				overflow: hidden;
+				background: #000;
+			}
+			#scan-video {
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+				display: block;
+			}
+			.scan-frame {
+				position: absolute;
+				inset: 15%;
+				border: 3px solid rgba(255, 255, 255, 0.85);
+				border-radius: 12px;
+				box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+				pointer-events: none;
+			}
+			.scan-status {
+				margin: 16px 0 0 0;
+				text-align: center;
+				color: #555;
+				font-size: 14px;
+				min-height: 2.5em;
+			}
+			.scan-status.error {
+				color: #c0392b;
+			}
 			#peers-container {
 				display: flex;
 				flex-wrap: wrap;
@@ -154,9 +199,14 @@
 	<body>
 		<header>
 			<h1>Quickshare</h1>
-			<button id="share-qr-btn" class="qr-share-btn">
-				<span>📷</span> Share via QR Code
-			</button>
+			<div class="header-actions">
+				<button id="share-qr-btn" class="qr-share-btn">
+					<span>📷</span> Share via QR Code
+				</button>
+				<button id="scan-qr-btn" class="qr-share-btn qr-scan-btn">
+					<span>🔍</span> Scan QR Code
+				</button>
+			</div>
 		</header>
 		<div id="peers-container"><p>Searching for peers...</p></div>
 		<div id="my-info">
@@ -172,6 +222,18 @@
 					<qr-code id="qr-code-element" contents=""></qr-code>
 				</div>
 				<button id="copy-link-btn" class="copy-btn">Copy Link</button>
+			</div>
+		</div>
+
+		<div id="scan-modal" class="modal-overlay">
+			<div class="modal-card">
+				<button id="scan-close-btn" class="modal-close" aria-label="Close">&times;</button>
+				<h2 class="modal-title">Scan a Quickshare QR Code</h2>
+				<div class="scan-viewport">
+					<video id="scan-video" playsinline muted></video>
+					<div class="scan-frame"></div>
+				</div>
+				<p id="scan-status" class="scan-status">Point your camera at a Quickshare QR code.</p>
 			</div>
 		</div>
 
