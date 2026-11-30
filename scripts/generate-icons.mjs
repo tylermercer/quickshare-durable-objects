@@ -62,11 +62,12 @@ const iconSvg = svg(`
   ${rope}
   ${anchor}`);
 
-// Maskable icon: full-bleed square, artwork scaled into the 80% safe zone.
+// Maskable icon: full-bleed square, artwork scaled well inside the 80% safe
+// zone so it has breathing room once a platform mask crops it.
 const maskableSvg = svg(`
   <rect width="512" height="512" fill="url(#sea)"/>
   ${waves}
-  <g transform="translate(256 256) scale(0.8) translate(-256 -256)">
+  <g transform="translate(256 256) scale(0.62) translate(-256 -256)">
     ${rope}
     ${anchor}
   </g>`);
