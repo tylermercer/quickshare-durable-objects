@@ -9,7 +9,7 @@
   
   <path d="M0 448 C 64 420, 128 476, 192 448 S 320 420, 384 448 S 480 476, 512 452 V512 H0 Z" fill="#2a6ea6" opacity="0.45"/>
   <path d="M0 476 C 64 452, 128 500, 192 476 S 320 452, 384 476 S 480 500, 512 480 V512 H0 Z" fill="#2a6ea6" opacity="0.6"/>
-  <g transform="translate(256 256) scale(0.8) translate(-256 -256)">
+  <g transform="translate(256 256) scale(0.45) translate(-256 -256)">
     
   <circle cx="256" cy="256" r="226" fill="none" stroke="#d9a441" stroke-width="10" stroke-dasharray="16 8" opacity="0.9"/>
     

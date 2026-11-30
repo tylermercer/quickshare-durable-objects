@@ -21,7 +21,7 @@ The `astro.config.mjs` file contains the Astro project configuration. Key things
 
 ## Icons (`pnpm icons`)
 
-`scripts/generate-icons.mjs` draws the icon SVGs (`public/favicon.svg`, `public/icons/icon.svg`, `public/icons/icon-maskable.svg`). `pnpm icons` runs it and then `pnpm generate-pwa-assets`, which uses `@vite-pwa/assets-generator` (`pwa-assets.config.ts`) to generate `favicon.ico`, the manifest PNGs and the Apple touch icon from `icon-maskable.svg` into `public/icons/`. Commit the results.
+`scripts/generate-icons.mjs` draws the icon SVGs (`public/favicon.svg`, `public/icons/icon.svg`, `public/icons/icon-square.svg`, `public/icons/icon-maskable.svg`). `pnpm icons` runs it and then `pnpm generate-pwa-assets`, which uses `@vite-pwa/assets-generator` to generate `favicon.ico`, the manifest PNGs and the Apple touch icon from `icon-square.svg` (`pwa-assets.config.ts`) and the maskable icon from `icon-maskable.svg` (`pwa-assets.maskable.config.ts`) into `public/icons/`. Commit the results.
 
 ## Utility Functions (src/utils)
 

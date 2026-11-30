@@ -8,7 +8,7 @@
     "preview": "astro preview",
     "astro": "astro",
     "icons": "node scripts/generate-icons.mjs && pnpm generate-pwa-assets",
-    "generate-pwa-assets": "pwa-assets-generator"
+    "generate-pwa-assets": "pwa-assets-generator && pwa-assets-generator -c pwa-assets.maskable.config.ts"
   },
   "dependencies": {
     "@astrojs/cloudflare": "12.6.12",

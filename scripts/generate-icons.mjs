@@ -4,8 +4,9 @@
 //
 // The SVGs are built from a shared anchor motif below and written to public/.
 // `pnpm icons` then runs `pnpm generate-pwa-assets`, which rasterizes
-// public/icons/icon-maskable.svg into the PNG icons and favicon.ico (see
-// pwa-assets.config.ts). The generated files are committed, so this only needs
+// public/icons/icon-square.svg into the PNG icons, the Apple touch icon and
+// favicon.ico (see pwa-assets.config.ts), and public/icons/icon-maskable.svg
+// into the maskable icon (see pwa-assets.maskable.config.ts). The generated files are committed, so this only needs
 // re-running when the design changes.
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -62,14 +63,22 @@ const iconSvg = svg(`
   ${rope}
   ${anchor}`);
 
-// Maskable icon: full-bleed square, artwork scaled into the 80% safe zone.
-const maskableSvg = svg(`
+// Full-bleed square with the artwork scaled to 80%: the source for the PNG
+// icons that platforms show as is or round off themselves.
+const fullBleed = (scale) =>
+  svg(`
   <rect width="512" height="512" fill="url(#sea)"/>
   ${waves}
-  <g transform="translate(256 256) scale(0.8) translate(-256 -256)">
+  <g transform="translate(256 256) scale(${scale}) translate(-256 -256)">
     ${rope}
     ${anchor}
   </g>`);
+const squareSvg = fullBleed(0.8);
+
+// Maskable icon: Android launchers show only the middle two thirds of it (72
+// of its 108dp) before masking it, so the artwork is scaled to about 60% of
+// that visible area.
+const maskableSvg = fullBleed(0.45);
 
 // Favicon: simplified (no rope / waves) so it stays legible at 16px.
 const faviconSvg = svg(`
@@ -80,6 +89,7 @@ const faviconSvg = svg(`
 
 await mkdir(iconsDir, { recursive: true });
 await writeFile(`${iconsDir}icon.svg`, iconSvg);
+await writeFile(`${iconsDir}icon-square.svg`, squareSvg);
 await writeFile(`${iconsDir}icon-maskable.svg`, maskableSvg);
 await writeFile(`${publicDir}favicon.svg`, faviconSvg);
 
