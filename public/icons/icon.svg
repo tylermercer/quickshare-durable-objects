@@ -15,14 +15,11 @@
   
   <circle cx="256" cy="256" r="226" fill="none" stroke="#d9a441" stroke-width="10" stroke-dasharray="16 8" opacity="0.9"/>
   
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="256" cy="116" r="30" stroke="#d9a441" stroke-width="24"/>
-    <path d="M256 150 V418" stroke="#f7f3e8" stroke-width="30"/>
-    <path d="M184 198 H328" stroke="#f7f3e8" stroke-width="28"/>
-    <path d="M128 296 A128 128 0 0 0 384 296" stroke="#f7f3e8" stroke-width="28"/>
-  </g>
-  <g fill="#f7f3e8">
-    <path d="M128 228 L90 306 L166 306 Z"/>
-    <path d="M384 228 L346 306 L422 306 Z"/>
+  <g transform="rotate(-28 256 256)" stroke-linejoin="round">
+    <path d="M228 120 H284 V164 C284 192 336 200 336 244 V388 Q336 420 304 420 H208 Q176 420 176 388 V244 C176 200 228 192 228 164 Z"
+      fill="#f7f3e8" fill-opacity="0.16" stroke="#f7f3e8" stroke-width="20"/>
+    <rect x="216" y="262" width="80" height="124" rx="14" fill="#f7f3e8"/>
+    <rect x="216" y="314" width="80" height="20" fill="#d9a441"/>
+    <rect x="230" y="86" width="52" height="46" rx="10" fill="#d9a441"/>
   </g>
 </svg>
