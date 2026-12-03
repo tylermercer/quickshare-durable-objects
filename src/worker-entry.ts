@@ -82,7 +82,11 @@ export function createExports(manifest: SSRManifest) {
           stubUrl.searchParams.set('roomId', roomToken);
           return stub.fetch(new Request(stubUrl.toString(), request));
         }
-        return handle(manifest, app, request, env, ctx);
+        // handle() declares its own Request (from the adapter's copy of
+        // @cloudflare/workers-types, which lags the generated runtime types) and
+        // its own Env shape: the same objects, declared differently.
+        type HandleArgs = Parameters<typeof handle>;
+        return handle(manifest, app, request as HandleArgs[2], env as unknown as HandleArgs[3], ctx);
       },
     } satisfies ExportedHandler<Env>,
     SignalingServer: SignalingServer,
