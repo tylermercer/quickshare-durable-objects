@@ -1,4 +1,5 @@
 import { QrScanner, extractRoomId } from './qrScanner';
+import { tossBottle, washAshore } from './bottles';
 
 /** Close code the server uses when a `?room=` link has no valid signature. */
 const INVALID_ROOM_CLOSE_CODE = 4400;
@@ -88,6 +89,8 @@ type PeerConnectionEvents = {
     onOffer: (offer: FileOffer) => void;
     /** Called on the receiver when an accepted file has fully arrived and needs downloading. */
     onFileReceived: (blob: Blob, name: string) => void;
+    /** Called on the receiver when an accepted file has arrived and been saved or handed to onFileReceived. */
+    onReceiveComplete: (name: string) => void;
     /** Progress and outcome messages for transfers to and from this peer. */
     onStatus: (text: string) => void;
 };
@@ -276,6 +279,7 @@ class PeerConnection {
             const blob = await incoming.sink.close();
             this.events.onStatus(`Received ${incoming.name}`);
             if (blob) this.events.onFileReceived(blob, incoming.name);
+            this.events.onReceiveComplete(incoming.name);
         } catch (err) {
             console.error('Failed to save received file', err);
             this.events.onStatus(`Couldn't save ${incoming.name}`);
@@ -673,6 +677,7 @@ class QuickshareApp {
                         if (this.offerPrompts.length === 1) this.showNextOffer();
                     },
                     onFileReceived: (blob, name) => this.download(blob, name),
+                    onReceiveComplete: (name) => void washAshore(name),
                     onStatus: (text) => {
                         this.statuses.set(peerId, text);
                         this.render();
@@ -780,7 +785,11 @@ class QuickshareApp {
             input.hidden = true;
             input.addEventListener('change', () => {
                 const file = input.files?.[0];
-                if (file) this.getOrCreateConnection(peer.id).sendFile(file);
+                if (file) {
+                    // Before sendFile, which can re-render and detach this button
+                    void tossBottle(sendBtn);
+                    this.getOrCreateConnection(peer.id).sendFile(file);
+                }
                 input.value = '';
             });
 

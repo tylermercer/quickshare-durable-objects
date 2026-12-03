@@ -316,6 +316,13 @@
 				text-align: center;
 				color: var(--text-muted);
 			}
+			#my-info {
+				transition: opacity 0.4s ease;
+			}
+			/* Out of the way while a bottle animation has the sea raised */
+			:global(body.sea-raised) #my-info {
+				opacity: 0;
+			}
 			#my-info p {
 				margin: 0 0 4px;
 				color: var(--text);
@@ -429,6 +436,128 @@
 			}
 			.copy-btn:hover {
 				background: var(--primary-hover);
+			}
+
+			/* Message-in-a-bottle animations (src/scripts/bottles.ts). Elements are
+			   placed with transforms from the top-left corner of the viewport. */
+			:global(.sea-layer) {
+				position: fixed;
+				left: 0;
+				right: 0;
+				bottom: 0;
+				overflow: hidden;
+				pointer-events: none;
+				opacity: 0;
+				transition: opacity 0.6s ease;
+			}
+			:global(.sea-layer.raised) {
+				opacity: 1;
+			}
+			:global(.sea-back) {
+				height: 64px;
+				z-index: 900;
+			}
+			:global(.sea-front) {
+				height: 46px;
+				z-index: 903;
+			}
+			:global(.sea-wave) {
+				position: absolute;
+				top: 0;
+				bottom: -20px; /* room for the surge to lift without showing a gap */
+				left: 0;
+				width: calc(100% + 320px);
+				background-color: var(--wave);
+				-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 48' preserveAspectRatio='none'%3E%3Cpath d='M0 16 C 30 0, 90 32, 120 16 S 210 0, 240 16 V48 H0 Z'/%3E%3C/svg%3E") repeat-x top / 320px 48px,
+					linear-gradient(#000, #000) no-repeat 0 47px / 100% 100%;
+				mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 48' preserveAspectRatio='none'%3E%3Cpath d='M0 16 C 30 0, 90 32, 120 16 S 210 0, 240 16 V48 H0 Z'/%3E%3C/svg%3E") repeat-x top / 320px 48px,
+					linear-gradient(#000, #000) no-repeat 0 47px / 100% 100%;
+			}
+			:global(.sea-back .sea-wave) {
+				opacity: 0.12;
+			}
+			:global(.sea-front .sea-wave) {
+				opacity: 0.3;
+			}
+			:global(.bottle),
+			:global(.bottle-splash-ring),
+			:global(.bottle-droplet),
+			:global(.bottle-sparkle),
+			:global(.bottle-sandbar),
+			:global(.bottle-note) {
+				position: fixed;
+				top: 0;
+				left: 0;
+				pointer-events: none;
+				will-change: transform, opacity;
+			}
+			:global(.bottle) {
+				width: 24px;
+				height: 48px;
+				margin: -24px 0 0 -12px;
+				z-index: 902;
+				filter: drop-shadow(0 2px 2px rgba(11, 35, 64, 0.25));
+			}
+			:global(.bottle svg) {
+				display: block;
+			}
+			:global(.bottle-splash-ring) {
+				width: 44px;
+				height: 44px;
+				margin: -22px 0 0 -22px;
+				border: 3px solid var(--primary);
+				border-radius: 50%;
+				z-index: 903;
+			}
+			:global(.bottle-droplet) {
+				width: 6px;
+				height: 6px;
+				margin: -3px 0 0 -3px;
+				border-radius: 50%;
+				background: var(--primary);
+				z-index: 903;
+			}
+			:global(.bottle-sparkle) {
+				margin: -8px 0 0 -6px;
+				font-size: 14px;
+				line-height: 1;
+				color: var(--focus);
+				z-index: 904;
+			}
+			:global(.bottle-sandbar) {
+				width: 150px;
+				height: 34px;
+				margin: -17px 0 0 -75px;
+				border-radius: 50%;
+				background: radial-gradient(ellipse at 50% 35%, #f1e0b4 0%, #e2c98c 60%, #cfb06a 100%);
+				z-index: 901;
+				opacity: 0;
+			}
+			@media (prefers-color-scheme: dark) {
+				:global(.bottle-sandbar) {
+					background: radial-gradient(ellipse at 50% 35%, #a89064 0%, #857047 60%, #66552f 100%);
+				}
+			}
+			:global(.bottle-note) {
+				display: flex;
+				align-items: center;
+				gap: 4px;
+				max-width: min(240px, 80vw);
+				padding: 6px 12px;
+				border: 1px solid #d4b676;
+				border-radius: 6px;
+				background: #f8ecd0;
+				color: #5a4520;
+				font-size: 14px;
+				font-weight: 600;
+				white-space: nowrap;
+				box-shadow: 0 4px 12px rgba(11, 35, 64, 0.2);
+				z-index: 904;
+				opacity: 0;
+			}
+			:global(.bottle-note-text) {
+				overflow: hidden;
+				text-overflow: ellipsis;
 			}
 
 			@media (prefers-reduced-motion: reduce) {
