@@ -11,6 +11,15 @@ Quickshare is a serverless, peer-to-peer (P2P) file sharing web application buil
 - **Nautical Peer Names**: Each connected client is assigned a fun, memorable nautical moniker (e.g., *Swift Schooner*, *Nimble Kayak*).
 - **Edge-Powered Signaling**: Powered by Cloudflare Durable Objects (`SignalingServer`) for low-latency WebSocket signaling and state management at Cloudflare's edge.
 
+## Limits
+
+To keep one client from flooding a room or running up the Durable Object bill:
+
+- **Connections**: 60 new signaling connections per minute per IP group (IPv4 address or IPv6 `/64`), per Cloudflare location, via the `SIGNALING_CONNECT_LIMITER` rate-limit binding. Clients back off exponentially (3 s up to 60 s) after failed connections.
+- **Room size**: 32 devices per room.
+- **Messages**: 16 KB each, and a burst of 60 then 20 per second per socket (pings don't count). Only well-formed `signal` messages to another peer are relayed.
+- **Files**: received only after the user accepts. Up to 500 MB in memory; larger files stream to disk where the browser supports `showSaveFilePicker`.
+
 ## Tech Stack
 
 - **Framework**: [Astro](https://astro.build) (SSR mode)

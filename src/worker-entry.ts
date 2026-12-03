@@ -57,6 +57,13 @@ export function createExports(manifest: SSRManifest) {
             return new Response('Server misconfigured', { status: 500 });
           }
 
+          const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+          const ipGroup = getIpGroup(ip);
+          const { success } = await env.SIGNALING_CONNECT_LIMITER.limit({ key: ipGroup });
+          if (!success) {
+            return new Response('Too many connections', { status: 429 });
+          }
+
           let roomToken: string;
           const roomParam = url.searchParams.get('room');
           if (roomParam) {
@@ -65,8 +72,7 @@ export function createExports(manifest: SSRManifest) {
             }
             roomToken = roomParam;
           } else {
-            const ip = request.headers.get('cf-connecting-ip') || 'unknown';
-            roomToken = await ipRoomToken(secret, getIpGroup(ip));
+            roomToken = await ipRoomToken(secret, ipGroup);
           }
 
           const stub = env.SIGNALING_SERVER.getByName(`room:${roomIdOf(roomToken)}`);

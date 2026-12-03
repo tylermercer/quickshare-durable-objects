@@ -2,6 +2,11 @@ import { QrScanner, extractRoomId } from './qrScanner';
 
 /** Close code the server uses when a `?room=` link has no valid signature. */
 const INVALID_ROOM_CLOSE_CODE = 4400;
+/** Close code the server uses when the room already holds as many devices as it allows. */
+const ROOM_FULL_CLOSE_CODE = 4503;
+/** Reconnect delays double after each failed attempt, between these bounds. */
+const RECONNECT_BASE_MS = 3000;
+const RECONNECT_MAX_MS = 60_000;
 
 type Peer = {
     id: string;
@@ -374,6 +379,8 @@ class QuickshareApp {
     private connections: Map<string, PeerConnection> = new Map();
     private roomId: string | null = null;
     private pingTimer: ReturnType<typeof setInterval> | null = null;
+    /** Connection attempts since the last successful welcome, for backoff. */
+    private failedAttempts = 0;
     /** Peers the user blocked. Their signals are ignored and they aren't listed. */
     private blocked: Set<string> = new Set();
     /** Latest transfer status per peer, shown on their card. */
@@ -415,7 +422,16 @@ class QuickshareApp {
                 this.connect();
                 return;
             }
-            setTimeout(() => this.connect(), 3000);
+            if (e.code === ROOM_FULL_CLOSE_CODE) {
+                this.showNotice('This room is full. Quickshare will keep trying to join.', 'until-connected');
+            }
+            // Back off so a server that's refusing us (rate limits, a full
+            // room) isn't hammered by every open tab.
+            const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** this.failedAttempts);
+            this.failedAttempts++;
+            setTimeout(() => {
+                if (this.ws === ws) this.connect();
+            }, delay);
         };
         this.ws.onerror = () => {
             this.stopPingTimer();
@@ -443,6 +459,8 @@ class QuickshareApp {
             case 'pong':
                 break;
             case 'welcome':
+                this.failedAttempts = 0;
+                this.hideNotice('until-connected');
                 const myNameEl = document.getElementById('my-name');
                 if (myNameEl) myNameEl.textContent = `You are: ${data.name}`;
                 if (data.roomId) {
@@ -464,11 +482,21 @@ class QuickshareApp {
         }
     }
 
-    private showNotice(text: string) {
+    /**
+     * Shows a message above the peer list. 'until-connected' notices go away
+     * on the next successful connection; 'sticky' ones stay.
+     */
+    private showNotice(text: string, kind: 'sticky' | 'until-connected' = 'sticky') {
         const notice = document.getElementById('notice');
         if (!notice) return;
         notice.textContent = text;
+        notice.dataset.kind = kind;
         notice.hidden = false;
+    }
+
+    private hideNotice(kind: 'sticky' | 'until-connected') {
+        const notice = document.getElementById('notice');
+        if (notice && notice.dataset.kind === kind) notice.hidden = true;
     }
 
     private updateShareUrl() {
