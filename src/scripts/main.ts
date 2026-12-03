@@ -1,5 +1,8 @@
 import { QrScanner, extractRoomId } from './qrScanner';
 
+/** Close code the server uses when a `?room=` link has no valid signature. */
+const INVALID_ROOM_CLOSE_CODE = 4400;
+
 type Peer = {
     id: string;
     name: string;
@@ -163,11 +166,22 @@ class QuickshareApp {
         this.ws.onopen = () => this.startPingTimer();
         this.ws.onmessage = (e) => this.handleMessage(JSON.parse(e.data));
         const ws = this.ws;
-        ws.onclose = () => {
+        ws.onclose = (e) => {
             this.stopPingTimer();
             // Only auto-reconnect if this socket is still the current one
             // (joinRoom() replaces it deliberately).
-            if (this.ws === ws) setTimeout(() => this.connect(), 3000);
+            if (this.ws !== ws) return;
+            if (e.code === INVALID_ROOM_CLOSE_CODE) {
+                // The room link wasn't issued by this server (or is from
+                // before room links were signed): fall back to the local room.
+                const url = new URL(window.location.href);
+                url.searchParams.delete('room');
+                history.replaceState(null, '', url);
+                this.showNotice("That room link isn't valid, so you've joined the room for your own network instead.");
+                this.connect();
+                return;
+            }
+            setTimeout(() => this.connect(), 3000);
         };
         this.ws.onerror = () => {
             this.stopPingTimer();
@@ -213,6 +227,13 @@ class QuickshareApp {
                 this.getOrCreateConnection(data.from).handleSignal(data.signal);
                 break;
         }
+    }
+
+    private showNotice(text: string) {
+        const notice = document.getElementById('notice');
+        if (!notice) return;
+        notice.textContent = text;
+        notice.hidden = false;
     }
 
     private updateShareUrl() {

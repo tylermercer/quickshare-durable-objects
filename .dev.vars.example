@@ -1,0 +1,2 @@
+# Copy to .dev.vars for `wrangler dev`. Any long random string works locally.
+ROOM_SECRET=local-dev-only-room-secret-change-me

@@ -29,3 +29,5 @@ pnpm-debug.log*
 # wrangler
 .wrangler/
 worker-configuration.d.ts
+# local Worker secrets
+.dev.vars

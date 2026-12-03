@@ -254,6 +254,21 @@
 				font-weight: 500;
 			}
 
+			.notice {
+				max-width: 40rem;
+				margin: 0 auto 1rem;
+				padding: 0.75rem 1rem;
+				border: 1px solid var(--border);
+				border-left: 4px solid var(--focus);
+				border-radius: 8px;
+				background: var(--surface);
+				color: var(--text);
+			}
+
+			.notice[hidden] {
+				display: none;
+			}
+
 			.modal-overlay {
 				position: fixed;
 				top: 0;
@@ -372,6 +387,7 @@
 				</button>
 			</div>
 		</header>
+		<p id="notice" class="notice" role="status" hidden></p>
 		<div id="peers-container"><p>Searching for peers...</p></div>
 		<div id="my-info">
 			<p id="my-name">Connecting...</p>

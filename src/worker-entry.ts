@@ -2,6 +2,7 @@ import type { SSRManifest } from 'astro';
 import { App } from 'astro/app';
 import { handle } from '@astrojs/cloudflare/handler';
 import { SignalingServer } from './lib/SignalingServer';
+import { ipRoomToken, roomIdOf, verifyRoomToken } from '@utils/roomToken';
 
 export { SignalingServer };
 
@@ -19,23 +20,19 @@ function getIpGroup(ip: string): string {
   return ip;
 }
 
-function encodeIpRoom(ipGroup: string): string {
-  const str = `ip:${ipGroup}`;
-  const base64 = typeof btoa === 'function' ? btoa(str) : Buffer.from(str).toString('base64');
-  return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
+/** WebSocket close code sent when a `?room=` token is missing a valid signature. */
+const INVALID_ROOM_CLOSE_CODE = 4400;
 
-function decodeRoom(room: string): string {
-  try {
-    let base64 = room.replace(/-/g, '+').replace(/_/g, '/');
-    while (base64.length % 4 !== 0) {
-      base64 += '=';
-    }
-    const decoded = typeof atob === 'function' ? atob(base64) : Buffer.from(base64, 'base64').toString('utf-8');
-    return decoded;
-  } catch {
-    return room;
-  }
+/**
+ * Accepts the WebSocket and immediately closes it with a reason, so the
+ * client can tell "this room link is bad" apart from a network failure
+ * (a plain HTTP error on an upgrade request just looks like a dropped socket).
+ */
+function rejectWebSocket(code: number, reason: string): Response {
+  const [client, server] = Object.values(new WebSocketPair());
+  server.accept();
+  server.close(code, reason);
+  return new Response(null, { status: 101, webSocket: client });
 }
 
 export function createExports(manifest: SSRManifest) {
@@ -45,33 +42,33 @@ export function createExports(manifest: SSRManifest) {
       async fetch(request: Request, env: Env, ctx: ExecutionContext) {
         const url = new URL(request.url);
         if (url.pathname === '/api/signaling') {
-          const roomParam = url.searchParams.get("room");
-          let targetRoom: string;
-          let roomId: string;
-
-          if (roomParam) {
-            roomId = roomParam;
-            const decoded = decodeRoom(roomParam);
-            if (decoded.startsWith("ip:")) {
-              targetRoom = decoded.substring(3);
-            } else {
-              targetRoom = roomParam;
-            }
-          } else {
-            const ip = request.headers.get("cf-connecting-ip") || "unknown";
-            const ipGroup = getIpGroup(ip);
-            targetRoom = ipGroup;
-            roomId = encodeIpRoom(ipGroup);
+          if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+            return new Response('Expected Upgrade: websocket', { status: 426 });
+          }
+          const secret = env.ROOM_SECRET;
+          if (!secret) {
+            console.error('ROOM_SECRET is not set; refusing signaling connections.');
+            return new Response('Server misconfigured', { status: 500 });
           }
 
-          const id = env.SIGNALING_SERVER.idFromName(targetRoom);
-          const stub = env.SIGNALING_SERVER.get(id);
+          let roomToken: string;
+          const roomParam = url.searchParams.get('room');
+          if (roomParam) {
+            if (!(await verifyRoomToken(secret, roomParam))) {
+              return rejectWebSocket(INVALID_ROOM_CLOSE_CODE, 'Invalid room');
+            }
+            roomToken = roomParam;
+          } else {
+            const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+            roomToken = await ipRoomToken(secret, getIpGroup(ip));
+          }
+
+          const stub = env.SIGNALING_SERVER.getByName(`room:${roomIdOf(roomToken)}`);
 
           const stubUrl = new URL(request.url);
-          stubUrl.searchParams.set("roomId", roomId);
-          const stubRequest = new Request(stubUrl.toString(), request);
-
-          return stub.fetch(stubRequest);
+          stubUrl.search = '';
+          stubUrl.searchParams.set('roomId', roomToken);
+          return stub.fetch(new Request(stubUrl.toString(), request));
         }
         return handle(manifest, app, request, env, ctx);
       },
