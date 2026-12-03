@@ -8,6 +8,16 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
+  // New signaling connections per IP group (IPv4 address or IPv6 /64), per
+  // Cloudflare location. Generous enough for a busy office behind one NAT;
+  // stops one client from hammering the Durable Objects.
+  "ratelimits": [
+    {
+      "name": "SIGNALING_CONNECT_LIMITER",
+      "namespace_id": "7101",
+      "simple": { "limit": 60, "period": 60 }
+    }
+  ],
   "durable_objects": {
     "bindings": [
       {
@@ -19,6 +29,14 @@
   // Used by `wrangler preview` (PR previews). Each Preview gets its own isolated
   // SignalingServer namespace, so PR previews never share state with production.
   "previews": {
+    // Separate namespace so PR Previews don't share counters with production.
+    "ratelimits": [
+      {
+        "name": "SIGNALING_CONNECT_LIMITER",
+        "namespace_id": "7102",
+        "simple": { "limit": 60, "period": 60 }
+      }
+    ],
     "durable_objects": {
       "bindings": [
         {
