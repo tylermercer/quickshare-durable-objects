@@ -7,10 +7,10 @@ import {
 const backgroundColor = "#0b2340";
 
 /**
- * Generates the favicon.ico, the web app manifest PNG icons and the Apple touch
- * icon from public/icons/icon-square.svg, next to it in public/icons/. The
- * maskable icon comes from its own, more padded source (see
- * pwa-assets.maskable.config.ts). Run by `pnpm icons` after it redraws the
+ * Generates the web app manifest PNG icons and the Apple touch icon from
+ * public/icons/icon-square.svg, next to it in public/icons/. The maskable icon
+ * and favicon.ico come from their own sources (see
+ * pwa-assets.maskable.config.ts and pwa-assets.favicon.config.ts). Run by `pnpm icons` after it redraws the
  * SVGs; commit the results. The file names are referenced in
  * public/manifest.webmanifest and src/pages/index.astro.
  */
@@ -25,6 +25,7 @@ export default defineConfig({
     transparent: {
       ...preset.transparent,
       padding: 0,
+      favicons: [],
     },
     maskable: {
       ...preset.maskable,
