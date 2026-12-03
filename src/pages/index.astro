@@ -265,6 +265,17 @@
 				color: var(--text-muted);
 				font-size: 0.9rem;
 			}
+			.receive-limit {
+				color: var(--danger);
+				font-size: 0.9rem;
+			}
+			.receive-limit[hidden] {
+				display: none;
+			}
+			.copy-btn:disabled {
+				opacity: 0.5;
+				cursor: not-allowed;
+			}
 			.receive-actions {
 				display: flex;
 				flex-direction: column;
@@ -484,6 +495,7 @@
 						<span id="receive-file-size" class="receive-file-size"></span>
 					</p>
 					<p class="receive-warning">Only accept files you're expecting.</p>
+					<p id="receive-limit" class="receive-limit" hidden></p>
 				</div>
 				<div class="receive-actions">
 					<button id="receive-accept-btn" class="copy-btn">Accept</button>
