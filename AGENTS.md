@@ -34,7 +34,7 @@ Currently, PR deploys list the device itself as a peer ("… (this device)"), so
 `pnpm typecheck` (also run in CI) checks two TypeScript programs, because the browser's DOM types and the Workers runtime types declare conflicting globals:
 
 - `tsconfig.json`, checked by `astro check`: the site and its browser scripts.
-- `tsconfig.worker.json`, checked by `tsc`: `src/worker-entry.ts` and `src/lib/` (the Durable Object), using the runtime types and `Env` that `wrangler types` generates into `worker-configuration.d.ts`. That file is gitignored; the script regenerates it first.
+- `tsconfig.worker.json`, checked by `tsc`: `src/worker-entry.ts` and `src/lib/` (the Durable Object), using the runtime types and `Env` that `wrangler types` generates into `worker-configuration.d.ts`. That file is gitignored; the script regenerates it first, taking secrets from `.dev.vars.example` (so add new secrets there) rather than your own `.dev.vars`.
 
 Put new Worker-side modules in `src/lib/`, or add them to `tsconfig.worker.json`'s `include`.
 

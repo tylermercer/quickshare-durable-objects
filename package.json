@@ -7,7 +7,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "typecheck": "wrangler types && astro check && tsc -p tsconfig.worker.json",
+    "typecheck": "wrangler types --env-file .dev.vars.example && astro check && tsc -p tsconfig.worker.json",
     "icons": "node scripts/generate-icons.mjs && pnpm generate-pwa-assets",
     "generate-pwa-assets": "pwa-assets-generator && pwa-assets-generator -c pwa-assets.maskable.config.ts && pwa-assets-generator -c pwa-assets.favicon.config.ts"
   },
