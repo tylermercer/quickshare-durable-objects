@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
 // Quickshare service worker.
 //
-// This file is a template: the build (src/integrations/serviceWorker.ts)
-// replaces the two placeholders below and writes the result to dist/sw.js.
+// The build (src/integrations/service-worker.ts) bundles this file with
+// esbuild into dist/sw.js, defining the two constants declared below.
 //
 // Strategy:
 //  - Precache the static app shell (HTML, JS, icons, manifest, QR component).
@@ -13,16 +13,21 @@
 //    cross-origin requests, non-GET requests) is never intercepted, so it
 //    always goes straight to the network.
 
-const CACHE_VERSION = "__CACHE_VERSION__";
-const PRECACHE_ASSETS = "__PRECACHE_ASSETS__";
+export type {};
+declare const self: ServiceWorkerGlobalScope;
+
+/** Hash of the build output, so each deploy that changes anything gets a fresh cache. */
+declare const __CACHE_VERSION__: string;
+/** URLs of the built static assets to precache. */
+declare const __PRECACHE_ASSETS__: string[];
 
 const CACHE_PREFIX = "quickshare-";
-const CACHE_NAME = `${CACHE_PREFIX}precache-${CACHE_VERSION}`;
+const CACHE_NAME = `${CACHE_PREFIX}precache-${__CACHE_VERSION__}`;
 const SHELL_URL = "/";
-const PRECACHE_URLS = [SHELL_URL, ...PRECACHE_ASSETS];
-const PRECACHE_PATHS = new Set(PRECACHE_ASSETS);
+const PRECACHE_URLS = [SHELL_URL, ...__PRECACHE_ASSETS__];
+const PRECACHE_PATHS = new Set(__PRECACHE_ASSETS__);
 
-self.addEventListener("install", (event) => {
+self.addEventListener("install", (event: ExtendableEvent) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
@@ -33,7 +38,7 @@ self.addEventListener("install", (event) => {
   );
 });
 
-self.addEventListener("activate", (event) => {
+self.addEventListener("activate", (event: ExtendableEvent) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
@@ -47,11 +52,11 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-function isDynamic(url) {
+function isDynamic(url: URL): boolean {
   return url.pathname.startsWith("/api/");
 }
 
-self.addEventListener("fetch", (event) => {
+self.addEventListener("fetch", (event: FetchEvent) => {
   const { request } = event;
   if (request.method !== "GET") return;
 
@@ -71,7 +76,7 @@ self.addEventListener("fetch", (event) => {
   // Anything else falls through to the network untouched.
 });
 
-async function networkFirstShell(request) {
+async function networkFirstShell(request: Request): Promise<Response> {
   const cache = await caches.open(CACHE_NAME);
   try {
     const response = await fetch(request);
@@ -87,7 +92,7 @@ async function networkFirstShell(request) {
   }
 }
 
-async function cacheFirst(request) {
+async function cacheFirst(request: Request): Promise<Response> {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(request, { ignoreSearch: true });
   if (cached) return cached;

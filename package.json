@@ -7,7 +7,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "typecheck": "wrangler types --env-file .dev.vars.example && astro check && tsc -p tsconfig.worker.json",
+    "typecheck": "wrangler types --env-file .dev.vars.example && astro check && tsc -p tsconfig.worker.json && tsc -p tsconfig.sw.json",
     "icons": "node scripts/generate-icons.mjs && pnpm generate-pwa-assets",
     "generate-pwa-assets": "pwa-assets-generator && pwa-assets-generator -c pwa-assets.maskable.config.ts && pwa-assets-generator -c pwa-assets.favicon.config.ts"
   },
@@ -29,6 +29,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@vite-pwa/assets-generator": "^2.0.0",
+    "esbuild": "^0.25.12",
     "typescript": "^6.0.3",
     "wrangler": "^4.169.0"
   }

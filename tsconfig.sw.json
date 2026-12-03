@@ -1,0 +1,12 @@
+{
+  // The service worker (src/service-worker.ts), which runs in a
+  // ServiceWorkerGlobalScope: WebWorker types, without the DOM (whose `self`,
+  // `window` and `document` it doesn't have) or Node.
+  "extends": "astro/tsconfigs/strict",
+  "include": ["src/service-worker.ts"],
+  "exclude": [],
+  "compilerOptions": {
+    "lib": ["ES2022", "WebWorker"],
+    "types": []
+  }
+}

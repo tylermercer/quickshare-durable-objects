@@ -31,12 +31,17 @@ Currently, PR deploys list the device itself as a peer ("… (this device)"), so
 
 ## Type Checking (`pnpm typecheck`)
 
-`pnpm typecheck` (also run in CI) checks two TypeScript programs, because the browser's DOM types and the Workers runtime types declare conflicting globals:
+`pnpm typecheck` (also run in CI) checks three TypeScript programs, because the browser's DOM types, the Workers runtime types and the service worker's WebWorker types declare conflicting globals:
 
 - `tsconfig.json`, checked by `astro check`: the site and its browser scripts.
 - `tsconfig.worker.json`, checked by `tsc`: `src/worker-entry.ts` and `src/lib/` (the Durable Object), using the runtime types and `Env` that `wrangler types` generates into `worker-configuration.d.ts`. That file is gitignored; the script regenerates it first, taking secrets from `.dev.vars.example` (so add new secrets there) rather than your own `.dev.vars`.
+- `tsconfig.sw.json`, checked by `tsc`: `src/service-worker.ts`, with the `WebWorker` lib and no DOM.
 
 Put new Worker-side modules in `src/lib/`, or add them to `tsconfig.worker.json`'s `include`.
+
+## Service Worker
+
+`src/service-worker.ts` is the service worker (offline support for the app shell). It's TypeScript, typed against `ServiceWorkerGlobalScope`. The `src/integrations/service-worker.ts` integration bundles it with esbuild into `dist/sw.js` after the build, defining `__PRECACHE_ASSETS__` (the built static assets) and `__CACHE_VERSION__` (a hash of the build output) for it. `src/scripts/main.ts` registers it in production builds only; in dev it unregisters any left over. Never let it intercept `/api/*` (the signaling WebSockets), cross-origin or non-GET requests. To try it locally, run `pnpm build` and then `npx wrangler dev`.
 
 ## Utility Functions (src/utils)
 

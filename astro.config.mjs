@@ -4,7 +4,7 @@ import { defineConfig, envField } from 'astro/config';
 import { generateRadixColorsSassFunctions } from "./lib/plugins/sass/radix-ui-colors/generateRadixColorsSassCustomFunction";
 import remarkEmdash from './lib/plugins/remark/emdash.js';
 import rawFonts from './lib/plugins/vite/rawFonts.js';
-import serviceWorker from './src/integrations/serviceWorker.ts';
+import serviceWorker from './src/integrations/service-worker.ts';
 
 // https://astro.build/config
 export default defineConfig({
@@ -18,7 +18,11 @@ export default defineConfig({
       enabled: true,
     }
   }),
-  integrations: [serviceWorker()],
+  integrations: [
+    serviceWorker({
+      src: './src/service-worker.ts',
+    }),
+  ],
   env: {
     schema: {
       // Set by the deploy workflow for pull request builds (see src/utils/env.ts)
