@@ -239,6 +239,38 @@
 			:global(.send-btn:hover) {
 				background: var(--primary-hover);
 			}
+			:global(.peer-card) {
+				transition: border-color 0.15s, background-color 0.15s;
+			}
+			:global(.peer-card.drag-over) {
+				border: 2px dashed var(--primary);
+				background: var(--subtle-hover);
+				padding: 23px; /* keep the card the same size with the thicker border */
+			}
+			:global(.peer-actions) {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 8px;
+			}
+			:global(.paste-btn) {
+				background: transparent;
+				color: var(--primary);
+				border: 1px solid var(--border);
+				padding: 7px 14px;
+				border-radius: 999px;
+				font-weight: 600;
+				cursor: pointer;
+				transition: background-color 0.15s;
+			}
+			:global(.paste-btn:hover) {
+				background: var(--subtle-hover);
+			}
+			:global(.drop-hint) {
+				margin-top: 8px;
+				font-size: 0.8rem;
+				color: var(--text-muted);
+			}
 			:global(.peer-status) {
 				margin-top: 10px;
 				font-size: 0.85rem;

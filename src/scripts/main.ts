@@ -366,6 +366,56 @@ function parseOffer(data: any): FileOffer | null {
     return { id: data.id, name: data.name, size: data.size, mime };
 }
 
+/** Desktop-style pointers, where dragging files onto the page makes sense. */
+const canDropFiles = window.matchMedia('(hover: hover) and (pointer: fine)');
+
+/** File extensions for clipboard types, used to name pasted files. */
+const CLIPBOARD_EXTENSIONS: Record<string, string> = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/gif': 'gif',
+    'image/webp': 'webp',
+    'image/svg+xml': 'svg',
+    'text/html': 'html',
+    'text/plain': 'txt',
+};
+
+function clipboardFileName(mime: string): string {
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    const ext = CLIPBOARD_EXTENSIONS[mime] ?? mime.split('/')[1]?.replace(/[^a-z0-9]/gi, '') ?? 'bin';
+    return `${mime.startsWith('image/') ? 'Pasted image' : 'Pasted text'} ${stamp}.${ext || 'bin'}`;
+}
+
+/**
+ * Reads the clipboard as a file: the first non-text item (an image, say) if
+ * there is one, else its plain text. Resolves to null if it's empty. Must be
+ * called from a user gesture; the browser may ask for permission.
+ */
+async function readClipboardFile(): Promise<File | null> {
+    if (navigator.clipboard?.read) {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+            const type = item.types.find((t) => !t.startsWith('text/'));
+            if (type) {
+                const blob = await item.getType(type);
+                return new File([blob], clipboardFileName(type), { type });
+            }
+        }
+        for (const item of items) {
+            if (item.types.includes('text/plain')) {
+                const blob = await item.getType('text/plain');
+                if (blob.size === 0) continue;
+                return new File([blob], clipboardFileName('text/plain'), { type: 'text/plain' });
+            }
+        }
+        return null;
+    }
+    // Browsers without clipboard.read() can usually still read text
+    const text = await navigator.clipboard.readText();
+    if (!text) return null;
+    return new File([text], clipboardFileName('text/plain'), { type: 'text/plain' });
+}
+
 function formatBytes(bytes: number): string {
     const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
     let value = bytes;
@@ -399,6 +449,12 @@ class QuickshareApp {
         this.setupReceivePrompt();
         // Back/forward after a scanned room switch: follow the URL's room
         window.addEventListener('popstate', () => this.reconnect());
+        // A file dropped beside a peer card would otherwise open in this tab
+        for (const type of ['dragover', 'drop'] as const) {
+            window.addEventListener(type, (e) => {
+                if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+            });
+        }
     }
 
     private connect() {
@@ -771,6 +827,7 @@ class QuickshareApp {
         const cards = Array.from(this.peers.values()).map((peer) => {
             const card = document.createElement('div');
             card.className = 'peer-card';
+            card.dataset.peerId = peer.id;
 
             const icon = document.createElement('div');
             icon.className = 'peer-icon';
@@ -782,14 +839,10 @@ class QuickshareApp {
 
             const input = document.createElement('input');
             input.type = 'file';
+            input.multiple = true;
             input.hidden = true;
             input.addEventListener('change', () => {
-                const file = input.files?.[0];
-                if (file) {
-                    // Before sendFile, which can re-render and detach this button
-                    void tossBottle(sendBtn);
-                    this.getOrCreateConnection(peer.id).sendFile(file);
-                }
+                this.sendFiles(peer.id, Array.from(input.files ?? []));
                 input.value = '';
             });
 
@@ -798,7 +851,25 @@ class QuickshareApp {
             sendBtn.textContent = 'Send File';
             sendBtn.addEventListener('click', () => input.click());
 
-            for (const el of [icon, name, input, sendBtn]) card.appendChild(el);
+            const pasteBtn = document.createElement('button');
+            pasteBtn.className = 'paste-btn';
+            pasteBtn.textContent = 'Paste';
+            pasteBtn.title = 'Send what you copied';
+            pasteBtn.addEventListener('click', () => void this.sendClipboard(peer.id));
+
+            const actions = document.createElement('div');
+            actions.className = 'peer-actions';
+            actions.append(sendBtn, pasteBtn);
+
+            for (const el of [icon, name, input, actions]) card.appendChild(el);
+
+            if (canDropFiles.matches) {
+                const hint = document.createElement('div');
+                hint.className = 'drop-hint';
+                hint.textContent = 'or drop files here';
+                card.appendChild(hint);
+                this.makeDropTarget(card, peer.id);
+            }
 
             const status = this.statuses.get(peer.id);
             if (status) {
@@ -810,6 +881,74 @@ class QuickshareApp {
             return card;
         });
         container.replaceChildren(...cards);
+    }
+
+    /** Sends files to a peer, throwing a bottle from its card's Send button. */
+    private sendFiles(peerId: string, files: File[]) {
+        if (files.length === 0) return;
+        // Look the button up now: the card may have been re-rendered since the
+        // user acted (the clipboard read is async). Before sendFile, which can
+        // re-render again and detach it.
+        const card = document.querySelector(`.peer-card[data-peer-id="${CSS.escape(peerId)}"]`);
+        const sendBtn = card?.querySelector('.send-btn');
+        if (sendBtn) void tossBottle(sendBtn);
+        const conn = this.getOrCreateConnection(peerId);
+        for (const file of files) conn.sendFile(file);
+    }
+
+    /** Reads the clipboard (an image, other file data, or text) and sends it as a file. */
+    private async sendClipboard(peerId: string) {
+        const setStatus = (text: string) => {
+            this.statuses.set(peerId, text);
+            this.render();
+        };
+        let file: File | null;
+        try {
+            file = await readClipboardFile();
+        } catch (err: any) {
+            console.error('Could not read the clipboard', err);
+            setStatus(
+                err?.name === 'NotAllowedError'
+                    ? 'Clipboard access was blocked'
+                    : "Couldn't read the clipboard"
+            );
+            return;
+        }
+        if (!file) {
+            setStatus('Nothing to paste: copy some text or an image first');
+            return;
+        }
+        if (!this.peers.has(peerId)) return; // left while we were reading
+        this.sendFiles(peerId, [file]);
+    }
+
+    /** Lets files be dragged onto a peer's card to send them. */
+    private makeDropTarget(card: HTMLElement, peerId: string) {
+        const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
+        // dragenter/dragleave also fire for the card's children, so count them
+        let depth = 0;
+        card.addEventListener('dragenter', (e) => {
+            if (!hasFiles(e)) return;
+            e.preventDefault();
+            depth++;
+            card.classList.add('drag-over');
+        });
+        card.addEventListener('dragover', (e) => {
+            if (!hasFiles(e)) return;
+            e.preventDefault();
+            e.dataTransfer!.dropEffect = 'copy';
+        });
+        card.addEventListener('dragleave', () => {
+            depth = Math.max(0, depth - 1);
+            if (depth === 0) card.classList.remove('drag-over');
+        });
+        card.addEventListener('drop', (e) => {
+            if (!hasFiles(e)) return;
+            e.preventDefault();
+            depth = 0;
+            card.classList.remove('drag-over');
+            this.sendFiles(peerId, Array.from(e.dataTransfer?.files ?? []));
+        });
     }
 
     private download(blob: Blob, name: string) {
