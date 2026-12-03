@@ -16,10 +16,72 @@ type FileOffer = {
     mime: string;
 };
 
+/**
+ * Where an accepted file's bytes go. Small files are collected in memory and
+ * downloaded at the end; large ones are written straight to a file the user
+ * picked, so a big transfer can't exhaust the tab's memory.
+ */
+interface FileSink {
+    write(chunk: ArrayBuffer): void;
+    /** Finishes the file. Resolves to a Blob to download, or null if it's already saved. */
+    close(): Promise<Blob | null>;
+    abort(): void;
+}
+
+/** Largest file we'll hold in memory. Bigger files need showSaveFilePicker. */
+const MAX_IN_MEMORY_BYTES = 500 * 1000 * 1000;
+
+class MemorySink implements FileSink {
+    private chunks: ArrayBuffer[] = [];
+    constructor(private mime: string) {}
+    write(chunk: ArrayBuffer) {
+        this.chunks.push(chunk);
+    }
+    async close() {
+        const blob = new Blob(this.chunks, { type: this.mime });
+        this.chunks = [];
+        return blob;
+    }
+    abort() {
+        this.chunks = [];
+    }
+}
+
+type WritableFileStream = {
+    write(data: ArrayBuffer): Promise<void>;
+    close(): Promise<void>;
+    abort(): Promise<void>;
+};
+
+declare global {
+    interface Window {
+        showSaveFilePicker?: (options?: { suggestedName?: string }) => Promise<{
+            createWritable(): Promise<WritableFileStream>;
+        }>;
+    }
+}
+
+class DiskSink implements FileSink {
+    /** Writes run one after another, in arrival order; a failed write fails close(). */
+    private pending: Promise<void> = Promise.resolve();
+    constructor(private writable: WritableFileStream) {}
+    write(chunk: ArrayBuffer) {
+        this.pending = this.pending.then(() => this.writable.write(chunk));
+    }
+    async close() {
+        await this.pending;
+        await this.writable.close();
+        return null;
+    }
+    abort() {
+        this.pending.catch(() => {}).finally(() => this.writable.abort().catch(() => {}));
+    }
+}
+
 type PeerConnectionEvents = {
     /** Called on the receiver when the peer offers a file. Answer with respondToOffer(). */
     onOffer: (offer: FileOffer) => void;
-    /** Called on the receiver when an accepted file has fully arrived. */
+    /** Called on the receiver when an accepted file has fully arrived and needs downloading. */
     onFileReceived: (blob: Blob, name: string) => void;
     /** Progress and outcome messages for transfers to and from this peer. */
     onStatus: (text: string) => void;
@@ -44,12 +106,12 @@ class PeerConnection {
     /** Files waiting to be offered, oldest first. Only one is offered at a time. */
     private outgoingQueue: File[] = [];
     /** The file we've offered (or are sending) and are waiting on. */
-    private outgoing: { id: string; file: File } | null = null;
+    private outgoing: { id: string; file: File; cancelled?: boolean } | null = null;
 
     /** An offer we've been sent but haven't answered yet. */
     private pendingOffer: FileOffer | null = null;
     /** The offer we accepted and are now receiving bytes for. */
-    private incoming: (FileOffer & { chunks: ArrayBuffer[]; received: number }) | null = null;
+    private incoming: (FileOffer & { sink: FileSink; received: number }) | null = null;
 
     constructor(sendSignal: (signal: any) => void, events: PeerConnectionEvents) {
         this.sendSignal = sendSignal;
@@ -91,13 +153,22 @@ class PeerConnection {
         }
     }
 
-    /** Answers the offer passed to onOffer. */
-    respondToOffer(offerId: string, accept: boolean) {
-        if (!this.pendingOffer || this.pendingOffer.id !== offerId) return;
+    /**
+     * Answers the offer passed to onOffer. To accept, pass the sink its bytes
+     * should go to; pass null to decline.
+     */
+    respondToOffer(offerId: string, sink: FileSink | null) {
+        if (!this.pendingOffer || this.pendingOffer.id !== offerId) {
+            sink?.abort();
+            return;
+        }
         const offer = this.pendingOffer;
         this.pendingOffer = null;
-        if (accept) {
-            this.incoming = { ...offer, chunks: [], received: 0 };
+        const accept = sink !== null;
+        if (sink && offer.size === 0) {
+            this.finishIncoming({ ...offer, sink });
+        } else if (sink) {
+            this.incoming = { ...offer, sink, received: 0 };
             this.events.onStatus(`Receiving ${offer.name}…`);
         }
         this.sendControl({ type: accept ? 'file-accept' : 'file-decline', id: offer.id });
@@ -115,6 +186,7 @@ class PeerConnection {
         dc.addEventListener('open', () => this.offerNext());
         dc.addEventListener('close', () => {
             this.pendingOffer = null;
+            this.incoming?.sink.abort();
             this.incoming = null;
             this.outgoing = null;
         });
@@ -155,6 +227,14 @@ class PeerConnection {
                     this.transferFile(this.outgoing.file);
                 }
                 break;
+            case 'file-cancel':
+                if (this.outgoing && data.id === this.outgoing.id) {
+                    this.events.onStatus(`They stopped receiving ${this.outgoing.file.name}`);
+                    this.outgoing.cancelled = true;
+                    this.outgoing = null;
+                    this.offerNext();
+                }
+                break;
             case 'file-decline':
                 if (this.outgoing && data.id === this.outgoing.id) {
                     this.events.onStatus(`Declined: ${this.outgoing.file.name}`);
@@ -169,13 +249,31 @@ class PeerConnection {
         // Bytes nobody agreed to receive are dropped.
         const incoming = this.incoming;
         if (!incoming) return;
-        incoming.chunks.push(chunk);
         incoming.received += chunk.byteLength;
-        if (incoming.received >= incoming.size) {
+        if (incoming.received > incoming.size) {
+            // The sender is sending more than it said it would: stop, and
+            // drop everything else it sends for this file.
             this.incoming = null;
-            const blob = new Blob(incoming.chunks, { type: incoming.mime });
+            incoming.sink.abort();
+            this.sendControl({ type: 'file-cancel', id: incoming.id });
+            this.events.onStatus(`Stopped ${incoming.name}: they sent more than its stated size`);
+            return;
+        }
+        incoming.sink.write(chunk);
+        if (incoming.received === incoming.size) {
+            this.incoming = null;
+            this.finishIncoming(incoming);
+        }
+    }
+
+    private async finishIncoming(incoming: FileOffer & { sink: FileSink }) {
+        try {
+            const blob = await incoming.sink.close();
             this.events.onStatus(`Received ${incoming.name}`);
-            this.events.onFileReceived(blob, incoming.name);
+            if (blob) this.events.onFileReceived(blob, incoming.name);
+        } catch (err) {
+            console.error('Failed to save received file', err);
+            this.events.onStatus(`Couldn't save ${incoming.name}`);
         }
     }
 
@@ -210,6 +308,7 @@ class PeerConnection {
     }
 
     private transferFile(file: File) {
+        const transfer = this.outgoing;
         const reader = new FileReader();
         let offset = 0;
 
@@ -220,6 +319,7 @@ class PeerConnection {
         };
 
         reader.onload = (e) => {
+            if (transfer?.cancelled) return;
             if (this.dc && this.dc.readyState === 'open') {
                 this.dc.send(e.target!.result as ArrayBuffer);
                 offset += CHUNK_SIZE;
@@ -557,20 +657,38 @@ class QuickshareApp {
     }
 
     private setupReceivePrompt() {
-        const answer = (accept: boolean, block = false) => {
+        const answer = (sink: FileSink | null, block = false) => {
             const prompt = this.offerPrompts.shift();
-            if (!prompt) return;
-            if (block) {
-                this.connections.get(prompt.peerId)?.respondToOffer(prompt.offer.id, false);
-                this.blockPeer(prompt.peerId);
-            } else {
-                this.connections.get(prompt.peerId)?.respondToOffer(prompt.offer.id, accept);
+            if (!prompt) {
+                sink?.abort();
+                return;
             }
+            this.connections.get(prompt.peerId)?.respondToOffer(prompt.offer.id, sink);
+            if (block) this.blockPeer(prompt.peerId);
             this.showNextOffer();
         };
-        document.getElementById('receive-accept-btn')?.addEventListener('click', () => answer(true));
-        document.getElementById('receive-decline-btn')?.addEventListener('click', () => answer(false));
-        document.getElementById('receive-block-btn')?.addEventListener('click', () => answer(false, true));
+        document.getElementById('receive-accept-btn')?.addEventListener('click', async () => {
+            const prompt = this.offerPrompts[0];
+            if (!prompt) return;
+            const { offer } = prompt;
+            if (offer.size <= MAX_IN_MEMORY_BYTES) {
+                answer(new MemorySink(offer.mime));
+                return;
+            }
+            if (!window.showSaveFilePicker) return; // Accept is disabled in this case
+            try {
+                const handle = await window.showSaveFilePicker({ suggestedName: offer.name });
+                const sink = new DiskSink(await handle.createWritable());
+                // Only answer if the user is still looking at this same offer
+                if (this.offerPrompts[0] === prompt) answer(sink);
+                else sink.abort();
+            } catch (err: any) {
+                // Cancelling the save dialog leaves the prompt open to try again
+                if (err?.name !== 'AbortError') console.error('Could not open a file to save to', err);
+            }
+        });
+        document.getElementById('receive-decline-btn')?.addEventListener('click', () => answer(null));
+        document.getElementById('receive-block-btn')?.addEventListener('click', () => answer(null, true));
     }
 
     /** Shows the oldest unanswered offer, or hides the prompt if there are none. */
@@ -586,6 +704,15 @@ class QuickshareApp {
         document.getElementById('receive-sender')!.textContent = senderName;
         document.getElementById('receive-file-name')!.textContent = prompt.offer.name;
         document.getElementById('receive-file-size')!.textContent = formatBytes(prompt.offer.size);
+
+        const tooBig = prompt.offer.size > MAX_IN_MEMORY_BYTES;
+        const canStream = typeof window.showSaveFilePicker === 'function';
+        const acceptBtn = document.getElementById('receive-accept-btn') as HTMLButtonElement;
+        const limitEl = document.getElementById('receive-limit')!;
+        acceptBtn.disabled = tooBig && !canStream;
+        acceptBtn.textContent = tooBig && canStream ? 'Accept and choose where to save' : 'Accept';
+        limitEl.hidden = !(tooBig && !canStream);
+        limitEl.textContent = `This browser can only receive files up to ${formatBytes(MAX_IN_MEMORY_BYTES)}. Try Chrome or Edge on a computer for larger files.`;
         modal.classList.add('open');
         (document.getElementById('receive-decline-btn') as HTMLButtonElement | null)?.focus();
     }
