@@ -239,6 +239,63 @@
 			:global(.send-btn:hover) {
 				background: var(--primary-hover);
 			}
+			:global(.peer-status) {
+				margin-top: 10px;
+				font-size: 0.85rem;
+				color: var(--text-muted);
+				text-align: center;
+				overflow-wrap: anywhere;
+			}
+
+			.receive-file {
+				display: flex;
+				flex-direction: column;
+				gap: 2px;
+				padding: 10px 12px;
+				border: 1px solid var(--border);
+				border-radius: 8px;
+				background: var(--bg);
+			}
+			.receive-file-name {
+				font-weight: 600;
+				overflow-wrap: anywhere;
+			}
+			.receive-file-size,
+			.receive-warning {
+				color: var(--text-muted);
+				font-size: 0.9rem;
+			}
+			.receive-actions {
+				display: flex;
+				flex-direction: column;
+				align-items: stretch;
+			}
+			.secondary-btn {
+				background: transparent;
+				color: var(--text);
+				border: 1px solid var(--border);
+				padding: 10px 20px;
+				border-radius: 999px;
+				font-weight: 600;
+				cursor: pointer;
+				margin-top: 8px;
+				transition: background-color 0.15s;
+			}
+			.secondary-btn:hover {
+				background: var(--subtle-hover);
+			}
+			.danger-link-btn {
+				background: none;
+				border: none;
+				color: var(--danger);
+				font-weight: 600;
+				cursor: pointer;
+				margin-top: 12px;
+				padding: 6px;
+			}
+			.danger-link-btn:hover {
+				text-decoration: underline;
+			}
 
 			#my-info {
 				position: fixed;
@@ -414,6 +471,25 @@
 					<div class="scan-frame"></div>
 				</div>
 				<p id="scan-status" class="scan-status" aria-live="polite">Point your camera at a Quickshare QR code.</p>
+			</div>
+		</div>
+
+		<div id="receive-modal" class="modal-overlay">
+			<div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="receive-modal-title" aria-describedby="receive-modal-desc">
+				<h2 id="receive-modal-title" class="modal-title">Incoming file</h2>
+				<div id="receive-modal-desc">
+					<p><strong id="receive-sender"></strong> wants to send you:</p>
+					<p class="receive-file">
+						<span id="receive-file-name" class="receive-file-name"></span>
+						<span id="receive-file-size" class="receive-file-size"></span>
+					</p>
+					<p class="receive-warning">Only accept files you're expecting.</p>
+				</div>
+				<div class="receive-actions">
+					<button id="receive-accept-btn" class="copy-btn">Accept</button>
+					<button id="receive-decline-btn" class="secondary-btn">Decline</button>
+					<button id="receive-block-btn" class="danger-link-btn">Block this device</button>
+				</div>
 			</div>
 		</div>
 
