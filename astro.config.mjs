@@ -1,6 +1,6 @@
 // @ts-check
 import cloudflare from "@astrojs/cloudflare";
-import { defineConfig } from 'astro/config';
+import { defineConfig, envField } from 'astro/config';
 import { generateRadixColorsSassFunctions } from "./lib/plugins/sass/radix-ui-colors/generateRadixColorsSassCustomFunction";
 import remarkEmdash from './lib/plugins/remark/emdash.js';
 import rawFonts from './lib/plugins/vite/rawFonts.js';
@@ -20,6 +20,12 @@ export default defineConfig({
     }
   }),
   integrations: [serviceWorker()],
+  env: {
+    schema: {
+      // Set by the deploy workflow for pull request builds (see src/utils/env.ts)
+      IS_PR_DEPLOY: envField.boolean({ context: "client", access: "public", default: false }),
+    },
+  },
   markdown: {
     remarkPlugins: [remarkEmdash],
   },
