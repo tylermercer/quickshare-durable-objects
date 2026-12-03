@@ -168,9 +168,13 @@ function sparkle(x: number, y: number) {
 
 /* ---------- Sending ---------- */
 
+/** How fast a sent bottle drifts off along the waterline. */
+const DRIFT_PX_PER_MS = 0.25;
+
 /**
  * Throws a bottle from `from` (the Send button) in an arc out to sea, where
- * it splashes down and drifts off toward the horizon.
+ * it splashes down and drifts off the right side of the screen. (Received
+ * bottles drift in from the left, so the sea always flows left to right.)
  */
 export async function tossBottle(from: Element) {
     if (prefersReducedMotion()) return;
@@ -215,15 +219,17 @@ export async function tossBottle(from: Element) {
             { duration: 500, easing: 'ease-out', fill: 'forwards' },
         ));
 
-        // Drift away, getting smaller as it heads for the horizon
-        const dir = x1 > W / 2 ? 1 : -1;
+        // Drift off the right edge on the waves, turning cork-first (lying at
+        // 90°, as washAshore's bottle arrives). Same speed wherever it landed.
+        const offscreenX = W + 40;
+        const driftMs = Math.min(6000, Math.max(1500, (offscreenX - x1) / DRIFT_PX_PER_MS));
         bob(bottle);
         await done(bottle.animate(
             [
-                { transform: at(x1, y1, end, scaleEnd), opacity: 1 },
-                { transform: at(x1 + dir * 140, y1 - 10, end, 0.4), opacity: 0 },
+                { transform: at(x1, y1, end, scaleEnd) },
+                { transform: at(offscreenX, y1, 450, scaleEnd) },
             ],
-            { duration: 2000, easing: 'ease-in', fill: 'forwards' },
+            { duration: driftMs, easing: 'cubic-bezier(.45,0,.75,1)', fill: 'forwards' },
         ));
     } finally {
         bottle.remove();
