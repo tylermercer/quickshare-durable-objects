@@ -30,12 +30,13 @@ const defs = `
   </defs>`;
 
 // Bottle drawn upright on a 512 grid (y≈86–420), then tilted about the centre
-// so it reads as floating. `contents` is drawn inside it, in the same upright
-// coordinates.
+// so it reads as floating. Tilting leaves it off-centre (its bounding box is
+// centred on about 280,268), so it is shifted back onto the centre. `contents`
+// is drawn inside it, in the same upright coordinates.
 const BOTTLE_PATH =
   "M228 120 H284 V164 C284 192 336 200 336 244 V388 Q336 420 304 420 H208 Q176 420 176 388 V244 C176 200 228 192 228 164 Z";
 const bottleWith = (contents, { stroke = 20, glass = 0.16 } = {}) => `
-  <g transform="rotate(-28 256 256)" stroke-linejoin="round">
+  <g transform="translate(-24 -12) rotate(-28 256 256)" stroke-linejoin="round">
     <path d="${BOTTLE_PATH}" fill="${SAIL}" fill-opacity="${glass}" stroke="${SAIL}" stroke-width="${stroke}"/>${contents}
     <rect x="230" y="86" width="52" height="46" rx="10" fill="${BRASS}"/>
   </g>`;
@@ -75,7 +76,7 @@ const iconSvg = svg(`
   </g>
   ${bottle}`);
 
-// Full-bleed square with the artwork scaled to 80%: the source for the PNG
+// Full-bleed square with the artwork scaled to 95%: the source for the PNG
 // icons that platforms show as is or round off themselves.
 const fullBleed = (scale) =>
   svg(`
@@ -84,12 +85,12 @@ const fullBleed = (scale) =>
   <g transform="translate(256 256) scale(${scale}) translate(-256 -256)">
     ${bottle}
   </g>`);
-const squareSvg = fullBleed(0.8);
+const squareSvg = fullBleed(0.95);
 
 // Maskable icon: Android launchers show only the middle two thirds of it (72
-// of its 108dp) before masking it, so the artwork is scaled to about 60% of
-// that visible area.
-const maskableSvg = fullBleed(0.45);
+// of its 108dp) before masking it, and the mask can be as small as a circle
+// 40% of the icon's width across. At 60% the bottle stays inside that circle.
+const maskableSvg = fullBleed(0.6);
 
 // Favicon: simplified (no waves or note) so it stays legible at 16px.
 // Written twice: public/favicon.svg for browsers that take SVG, and
