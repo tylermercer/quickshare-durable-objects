@@ -11,8 +11,6 @@
   <path d="M0 476 C 64 452, 128 500, 192 476 S 320 452, 384 476 S 480 500, 512 480 V512 H0 Z" fill="#2a6ea6" opacity="0.6"/>
   <g transform="translate(256 256) scale(0.8) translate(-256 -256)">
     
-  <circle cx="256" cy="256" r="226" fill="none" stroke="#d9a441" stroke-width="10" stroke-dasharray="16 8" opacity="0.9"/>
-    
   <g transform="rotate(-28 256 256)" stroke-linejoin="round">
     <path d="M228 120 H284 V164 C284 192 336 200 336 244 V388 Q336 420 304 420 H208 Q176 420 176 388 V244 C176 200 228 192 228 164 Z" fill="#f7f3e8" fill-opacity="0.16" stroke="#f7f3e8" stroke-width="20"/>
     <g transform="rotate(10 256 322)">

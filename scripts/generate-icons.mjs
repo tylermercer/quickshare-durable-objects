@@ -63,21 +63,16 @@ const waves = `
   <path d="M0 448 C 64 420, 128 476, 192 448 S 320 420, 384 448 S 480 476, 512 452 V512 H0 Z" fill="${WAVE}" opacity="0.45"/>
   <path d="M0 476 C 64 452, 128 500, 192 476 S 320 452, 384 476 S 480 500, 512 480 V512 H0 Z" fill="${WAVE}" opacity="0.6"/>`;
 
-// Rope ring: a dashed brass circle reads as twisted rope at icon sizes.
-const rope = `
-  <circle cx="256" cy="256" r="226" fill="none" stroke="${BRASS}" stroke-width="10" stroke-dasharray="16 8" opacity="0.9"/>`;
-
 const svg = (body) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">${defs}${body}\n</svg>\n`;
 
-// Standard ("any") icon: rounded tile with rope ring and waves.
+// Standard ("any") icon: rounded tile with waves.
 const iconSvg = svg(`
   <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
   <g clip-path="url(#tile)">
     <rect width="512" height="512" fill="url(#sea)"/>
     ${waves}
   </g>
-  ${rope}
   ${bottle}`);
 
 // Full-bleed square with the artwork scaled to 80%: the source for the PNG
@@ -87,7 +82,6 @@ const fullBleed = (scale) =>
   <rect width="512" height="512" fill="url(#sea)"/>
   ${waves}
   <g transform="translate(256 256) scale(${scale}) translate(-256 -256)">
-    ${rope}
     ${bottle}
   </g>`);
 const squareSvg = fullBleed(0.8);
@@ -97,7 +91,7 @@ const squareSvg = fullBleed(0.8);
 // that visible area.
 const maskableSvg = fullBleed(0.45);
 
-// Favicon: simplified (no rope, waves or note) so it stays legible at 16px.
+// Favicon: simplified (no waves or note) so it stays legible at 16px.
 // Written twice: public/favicon.svg for browsers that take SVG, and
 // public/icons/icon-small.svg, which pwa-assets.favicon.config.ts rasterizes
 // into favicon.ico.

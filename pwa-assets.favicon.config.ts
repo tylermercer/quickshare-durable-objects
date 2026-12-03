@@ -5,7 +5,7 @@ import {
 
 /**
  * Generates only favicon.ico, from public/icons/icon-small.svg: the simplified
- * favicon art (no rope, waves or note), which stays legible at 48px and below
+ * favicon art (no waves or note), which stays legible at 48px and below
  * (see scripts/generate-icons.mjs). Run by `pnpm generate-pwa-assets` after
  * pwa-assets.config.ts generates the full-size icons.
  */
