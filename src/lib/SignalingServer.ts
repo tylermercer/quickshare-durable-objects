@@ -1,11 +1,36 @@
 import { DurableObject } from "cloudflare:workers";
 
-export class SignalingServer extends DurableObject {
-  sessions: Map<WebSocket, { id: string; name: string; lastSeen: number }> = new Map();
-  private checkIntervalTimer: ReturnType<typeof setInterval> | null = null;
+/** What we remember about each socket. Stored on the socket so it survives hibernation. */
+type Session = {
+  id: string;
+  name: string;
+  /** When the socket connected, for sockets that haven't pinged yet. */
+  connectedAt: number;
+};
 
-  constructor(ctx: DurableObjectState, env: any) {
+/** Clients send this every 3 seconds; the runtime answers without waking the object. */
+const PING = JSON.stringify({ type: "ping" });
+const PONG = JSON.stringify({ type: "pong" });
+
+/** A socket that hasn't pinged for this long is treated as gone. */
+const SESSION_TIMEOUT_MS = 12_000;
+/** How often to look for gone sockets while anyone is connected. */
+const SWEEP_INTERVAL_MS = 15_000;
+
+/**
+ * One room's signaling: who is here, and relaying WebRTC signals between
+ * them.
+ *
+ * Uses the WebSocket Hibernation API: between messages the object can be
+ * evicted from memory while its sockets stay open, so idle rooms (and idle
+ * or abandoned connections) cost close to nothing. Pings are answered by the
+ * runtime's auto-response, which doesn't wake the object, and an alarm
+ * sweeps out sockets that stopped pinging.
+ */
+export class SignalingServer extends DurableObject {
+  constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
   }
 
   async fetch(request: Request) {
@@ -17,83 +42,49 @@ export class SignalingServer extends DurableObject {
     const url = new URL(request.url);
     const roomId = url.searchParams.get("roomId") || "default";
 
-    const [client, server] = new WebSocketPair();
-    await this.handleSession(server, roomId);
+    const [client, server] = Object.values(new WebSocketPair());
+    const session: Session = {
+      id: crypto.randomUUID(),
+      name: this.generateName(),
+      connectedAt: Date.now(),
+    };
 
-    return new Response(null, {
-      status: 101,
-      webSocket: client,
-    });
-  }
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment(session);
 
-  async handleSession(ws: WebSocket, roomId: string) {
-    // @ts-ignore
-    ws.accept();
+    this.broadcast({ type: "peer-joined", peer: { id: session.id, name: session.name } }, server);
 
-    const id = crypto.randomUUID();
-    const name = this.generateName();
-
-    const session = { id, name, lastSeen: Date.now() };
-    this.sessions.set(ws, session);
-    this.startCheckInterval();
-
-    // Notify others in the same group
-    this.broadcast({
-      type: "peer-joined",
-      peer: { id, name },
-    }, ws);
-
-    // Send current peers to the new peer
-    const peers = Array.from(this.sessions.values())
-      .filter(s => s.id !== id)
-      .map(s => ({ id: s.id, name: s.name }));
-
-    ws.send(JSON.stringify({
+    const peers = this.sessions()
+      .filter(([ws]) => ws !== server)
+      .map(([, s]) => ({ id: s.id, name: s.name }));
+    server.send(JSON.stringify({
       type: "welcome",
-      id,
-      name,
+      id: session.id,
+      name: session.name,
       roomId,
       peers,
     }));
 
-    ws.addEventListener("message", async (msg) => {
-      try {
-        const currentSession = this.sessions.get(ws);
-        if (currentSession) {
-          currentSession.lastSeen = Date.now();
-        }
-        const data = JSON.parse(msg.data as string);
-        this.handleMessage(ws, data);
-      } catch (e) {
-        console.error("Error handling message:", e);
-      }
-    });
+    await this.ensureSweepScheduled();
 
-    ws.addEventListener("close", () => {
-      if (this.sessions.has(ws)) {
-        this.sessions.delete(ws);
-        this.broadcast({
-          type: "peer-left",
-          id,
-        });
-      }
-      if (this.sessions.size === 0) {
-        this.stopCheckInterval();
-      }
-    });
+    return new Response(null, { status: 101, webSocket: client });
   }
 
-  handleMessage(ws: WebSocket, data: any) {
-    const session = this.sessions.get(ws);
-    if (!session) return;
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    const session = this.sessionOf(ws);
+    if (!session || typeof message !== "string") return;
 
-    switch (data.type) {
+    let data: any;
+    try {
+      data = JSON.parse(message);
+    } catch {
+      return;
+    }
+
+    switch (data?.type) {
       case "ping":
-        try {
-          ws.send(JSON.stringify({ type: "pong" }));
-        } catch (e) {
-          // ignore send error
-        }
+        // Normally answered by the auto-response without reaching here
+        this.trySend(ws, PONG);
         break;
       case "signal":
         this.sendToPeer(data.to, {
@@ -105,71 +96,87 @@ export class SignalingServer extends DurableObject {
     }
   }
 
-  startCheckInterval() {
-    if (!this.checkIntervalTimer) {
-      this.checkIntervalTimer = setInterval(() => {
-        this.checkDeadSessions();
-      }, 1000);
-    }
+  async webSocketClose(ws: WebSocket) {
+    this.dropSession(ws);
   }
 
-  stopCheckInterval() {
-    if (this.checkIntervalTimer !== null) {
-      clearInterval(this.checkIntervalTimer);
-      this.checkIntervalTimer = null;
-    }
+  async webSocketError(ws: WebSocket) {
+    this.dropSession(ws);
   }
 
-  checkDeadSessions() {
+  /** Removes sockets that stopped pinging, and keeps sweeping while anyone is connected. */
+  async alarm() {
     const now = Date.now();
-    const TIMEOUT = 10000; // 10 seconds
-    for (const [ws, session] of Array.from(this.sessions.entries())) {
-      if (now - session.lastSeen > TIMEOUT) {
-        this.sessions.delete(ws);
-        try {
-          ws.close();
-        } catch (e) {
-          // ignore
-        }
-        this.broadcast({
-          type: "peer-left",
-          id: session.id,
-        });
+    for (const [ws, session] of this.sessions()) {
+      const lastSeen = Math.max(
+        session.connectedAt,
+        this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0,
+      );
+      if (now - lastSeen > SESSION_TIMEOUT_MS) {
+        this.dropSession(ws);
       }
     }
-    if (this.sessions.size === 0) {
-      this.stopCheckInterval();
+    if (this.ctx.getWebSockets().length > 0) {
+      await this.ctx.storage.setAlarm(Date.now() + SWEEP_INTERVAL_MS);
     }
   }
 
-  broadcast(message: any, excludeWs?: WebSocket) {
+  private async ensureSweepScheduled() {
+    if ((await this.ctx.storage.getAlarm()) === null) {
+      await this.ctx.storage.setAlarm(Date.now() + SWEEP_INTERVAL_MS);
+    }
+  }
+
+  private sessionOf(ws: WebSocket): Session | null {
+    return (ws.deserializeAttachment() as Session | null) ?? null;
+  }
+
+  /** Every open socket in this room with its session. */
+  private sessions(): [WebSocket, Session][] {
+    const result: [WebSocket, Session][] = [];
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      const session = this.sessionOf(ws);
+      if (session) result.push([ws, session]);
+    }
+    return result;
+  }
+
+  /** Closes a socket (if it isn't already) and tells everyone else it left, once. */
+  private dropSession(ws: WebSocket) {
+    const session = this.sessionOf(ws);
+    if (!session) return;
+    ws.serializeAttachment(null); // so a later close/error event doesn't announce it twice
+    try {
+      ws.close(1000, "Gone");
+    } catch {
+      // already closed
+    }
+    this.broadcast({ type: "peer-left", id: session.id }, ws);
+  }
+
+  private trySend(ws: WebSocket, message: string) {
+    try {
+      ws.send(message);
+    } catch {
+      // The socket is closing; its close event will clean up
+    }
+  }
+
+  private broadcast(message: unknown, exclude?: WebSocket) {
     const msgString = JSON.stringify(message);
-    for (const [ws, session] of this.sessions.entries()) {
-      if (ws !== excludeWs) {
-        try {
-          ws.send(msgString);
-        } catch (e) {
-          this.sessions.delete(ws);
-        }
-      }
+    for (const [ws] of this.sessions()) {
+      if (ws !== exclude) this.trySend(ws, msgString);
     }
   }
 
-  sendToPeer(peerId: string, message: any) {
-    const msgString = JSON.stringify(message);
-    for (const [ws, session] of this.sessions.entries()) {
-      if (session.id === peerId) {
-        try {
-          ws.send(msgString);
-        } catch (e) {
-          this.sessions.delete(ws);
-        }
-        break;
-      }
-    }
+  private sendToPeer(peerId: unknown, message: unknown) {
+    if (typeof peerId !== "string") return;
+    const target = this.sessions().find(([, s]) => s.id === peerId);
+    if (target) this.trySend(target[0], JSON.stringify(message));
   }
 
-  generateName() {
+  private generateName() {
     const boats = ["Schooner", "Cutter", "Sloop", "Yacht", "Canoe", "Kayak", "Galleon", "Frigate"];
     const adjectives = ["Swift", "Sturdy", "Nimble", "Majestic", "Silent", "Brave", "Ancient", "Modern"];
     return `${adjectives[Math.floor(Math.random() * adjectives.length)]} ${boats[Math.floor(Math.random() * boats.length)]}`;
