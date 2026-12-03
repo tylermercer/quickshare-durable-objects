@@ -2,7 +2,9 @@
   "name": "quickshare",
   "main": "dist/_worker.js/index.js",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    // The Astro handler serves static files and 404s through this binding
+    "binding": "ASSETS"
   },
   "compatibility_date": "2026-02-25",
   "compatibility_flags": [

@@ -1,0 +1,14 @@
+{
+  // The Worker and its Durable Object, with the runtime types and Env that
+  // `wrangler types` generates into worker-configuration.d.ts.
+  "extends": "astro/tsconfigs/strict",
+  "include": ["worker-configuration.d.ts", "src/worker-entry.ts", "src/lib/**/*"],
+  "exclude": [],
+  "compilerOptions": {
+    "lib": ["ES2024"],
+    "types": [],
+    "paths": {
+      "@utils/*": ["./src/utils/*"]
+    }
+  }
+}

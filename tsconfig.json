@@ -1,7 +1,23 @@
 {
+  // The site and its browser scripts, checked by `astro check` (DOM types).
+  // The Worker runs in a different environment, with Cloudflare's runtime
+  // types, so it's checked on its own by tsconfig.worker.json: the two sets of
+  // globals (Element, Request, ...) conflict in one program.
   "extends": "astro/tsconfigs/strict",
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist"],
+  "exclude": [
+    "dist",
+    // Vendored, minified builds
+    "public",
+    // The shared utils submodule; what this repo imports from it is still checked
+    "lib",
+    // Worker code: see tsconfig.worker.json
+    "worker-configuration.d.ts",
+    "src/worker-entry.ts",
+    "src/lib",
+    // Runs in a service worker, not a page
+    "src/service-worker"
+  ],
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {

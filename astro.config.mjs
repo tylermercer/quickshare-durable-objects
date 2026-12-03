@@ -10,7 +10,6 @@ import serviceWorker from './src/integrations/serviceWorker.ts';
 export default defineConfig({
   output: 'server',
   adapter: cloudflare({
-    mode: 'directory',
     workerEntryPoint: {
       path: 'src/worker-entry.ts',
       namedExports: ['SignalingServer']
