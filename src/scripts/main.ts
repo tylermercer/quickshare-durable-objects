@@ -8,17 +8,52 @@ type Peer = {
     name: string;
 };
 
+/** What a sender says about a file before the receiver agrees to take it. */
+type FileOffer = {
+    id: string;
+    name: string;
+    size: number;
+    mime: string;
+};
+
+type PeerConnectionEvents = {
+    /** Called on the receiver when the peer offers a file. Answer with respondToOffer(). */
+    onOffer: (offer: FileOffer) => void;
+    /** Called on the receiver when an accepted file has fully arrived. */
+    onFileReceived: (blob: Blob, name: string) => void;
+    /** Progress and outcome messages for transfers to and from this peer. */
+    onStatus: (text: string) => void;
+};
+
+const CHUNK_SIZE = 16384;
+
+/**
+ * One WebRTC connection to one peer.
+ *
+ * Transfers are opt-in on the receiving side: the sender sends a
+ * `file-offer` describing the file, and only streams its bytes after the
+ * receiver answers `file-accept`. Binary data that arrives without an
+ * accepted offer is dropped.
+ */
 class PeerConnection {
     private pc: RTCPeerConnection;
     private dc: RTCDataChannel | null = null;
-    private peerId: string;
     private sendSignal: (signal: any) => void;
-    private onFileReceived: (blob: Blob, name: string) => void;
+    private events: PeerConnectionEvents;
 
-    constructor(peerId: string, sendSignal: (signal: any) => void, onFileReceived: (blob: Blob, name: string) => void) {
-        this.peerId = peerId;
+    /** Files waiting to be offered, oldest first. Only one is offered at a time. */
+    private outgoingQueue: File[] = [];
+    /** The file we've offered (or are sending) and are waiting on. */
+    private outgoing: { id: string; file: File } | null = null;
+
+    /** An offer we've been sent but haven't answered yet. */
+    private pendingOffer: FileOffer | null = null;
+    /** The offer we accepted and are now receiving bytes for. */
+    private incoming: (FileOffer & { chunks: ArrayBuffer[]; received: number }) | null = null;
+
+    constructor(sendSignal: (signal: any) => void, events: PeerConnectionEvents) {
         this.sendSignal = sendSignal;
-        this.onFileReceived = onFileReceived;
+        this.events = events;
         this.pc = new RTCPeerConnection({
             iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
         });
@@ -56,67 +91,133 @@ class PeerConnection {
         }
     }
 
+    /** Answers the offer passed to onOffer. */
+    respondToOffer(offerId: string, accept: boolean) {
+        if (!this.pendingOffer || this.pendingOffer.id !== offerId) return;
+        const offer = this.pendingOffer;
+        this.pendingOffer = null;
+        if (accept) {
+            this.incoming = { ...offer, chunks: [], received: 0 };
+            this.events.onStatus(`Receiving ${offer.name}…`);
+        }
+        this.sendControl({ type: accept ? 'file-accept' : 'file-decline', id: offer.id });
+    }
+
+    private sendControl(message: object) {
+        if (this.dc?.readyState === 'open') this.dc.send(JSON.stringify(message));
+    }
+
     private setupDataChannel(dc: RTCDataChannel) {
         this.dc = dc;
         this.dc.binaryType = 'arraybuffer';
-        let incomingFile: { name: string; size: number; mime: string; chunks: ArrayBuffer[]; received: number } | null = null;
+
+        if (dc.readyState === 'open') queueMicrotask(() => this.offerNext());
+        dc.addEventListener('open', () => this.offerNext());
+        dc.addEventListener('close', () => {
+            this.pendingOffer = null;
+            this.incoming = null;
+            this.outgoing = null;
+        });
 
         dc.onmessage = (e) => {
             if (typeof e.data === 'string') {
+                let data: any;
                 try {
-                    const data = JSON.parse(e.data);
-                    if (data.type === 'metadata') {
-                        incomingFile = { ...data, chunks: [], received: 0 };
-                    }
+                    data = JSON.parse(e.data);
                 } catch (err) {
                     console.error("Error parsing message", err);
+                    return;
                 }
+                this.handleControl(data);
             } else {
-                if (incomingFile) {
-                    incomingFile.chunks.push(e.data);
-                    incomingFile.received += e.data.byteLength;
-                    if (incomingFile.received >= incomingFile.size) {
-                        const blob = new Blob(incomingFile.chunks, { type: incomingFile.mime });
-                        this.onFileReceived(blob, incomingFile.name);
-                        incomingFile = null;
-                    }
-                }
+                this.handleChunk(e.data as ArrayBuffer);
             }
         };
     }
 
-    async sendFile(file: File) {
-        if (!this.dc || this.dc.readyState !== 'open') {
-            this.dc = this.pc.createDataChannel('file-transfer');
-            this.setupDataChannel(this.dc);
-
-            const offer = await this.pc.createOffer();
-            await this.pc.setLocalDescription(offer);
-            this.sendSignal({ sdp: this.pc.localDescription });
-
-            const onOpen = () => {
-                this.transferFile(file);
-                this.dc?.removeEventListener('open', onOpen);
-            };
-            this.dc.addEventListener('open', onOpen);
-        } else {
-            this.transferFile(file);
+    private handleControl(data: any) {
+        switch (data?.type) {
+            case 'file-offer': {
+                const offer = parseOffer(data);
+                // One offer at a time: anything else while we're deciding or
+                // receiving is refused rather than queued up on our screen.
+                if (!offer || this.pendingOffer || this.incoming) {
+                    if (typeof data.id === 'string') this.sendControl({ type: 'file-decline', id: data.id });
+                    return;
+                }
+                this.pendingOffer = offer;
+                this.events.onOffer(offer);
+                break;
+            }
+            case 'file-accept':
+                if (this.outgoing && data.id === this.outgoing.id) {
+                    this.events.onStatus(`Sending ${this.outgoing.file.name}…`);
+                    this.transferFile(this.outgoing.file);
+                }
+                break;
+            case 'file-decline':
+                if (this.outgoing && data.id === this.outgoing.id) {
+                    this.events.onStatus(`Declined: ${this.outgoing.file.name}`);
+                    this.outgoing = null;
+                    this.offerNext();
+                }
+                break;
         }
     }
 
-    private transferFile(file: File) {
-        if (!this.dc || this.dc.readyState !== 'open') return;
+    private handleChunk(chunk: ArrayBuffer) {
+        // Bytes nobody agreed to receive are dropped.
+        const incoming = this.incoming;
+        if (!incoming) return;
+        incoming.chunks.push(chunk);
+        incoming.received += chunk.byteLength;
+        if (incoming.received >= incoming.size) {
+            this.incoming = null;
+            const blob = new Blob(incoming.chunks, { type: incoming.mime });
+            this.events.onStatus(`Received ${incoming.name}`);
+            this.events.onFileReceived(blob, incoming.name);
+        }
+    }
 
-        this.dc.send(JSON.stringify({
-            type: 'metadata',
+    async sendFile(file: File) {
+        this.outgoingQueue.push(file);
+        if (this.dc && this.dc.readyState === 'open') {
+            this.offerNext();
+            return;
+        }
+        if (this.dc && this.dc.readyState === 'connecting') return; // offerNext() runs on open
+
+        this.setupDataChannel(this.pc.createDataChannel('file-transfer'));
+        const offer = await this.pc.createOffer();
+        await this.pc.setLocalDescription(offer);
+        this.sendSignal({ sdp: this.pc.localDescription });
+    }
+
+    /** Offers the next queued file, unless one is already offered or sending. */
+    private offerNext() {
+        if (this.outgoing || this.dc?.readyState !== 'open') return;
+        const file = this.outgoingQueue.shift();
+        if (!file) return;
+        this.outgoing = { id: crypto.randomUUID(), file };
+        this.events.onStatus(`Waiting for them to accept ${file.name}…`);
+        this.sendControl({
+            type: 'file-offer',
+            id: this.outgoing.id,
             name: file.name,
             size: file.size,
-            mime: file.type
-        }));
+            mime: file.type,
+        });
+    }
 
-        const CHUNK_SIZE = 16384;
+    private transferFile(file: File) {
         const reader = new FileReader();
         let offset = 0;
+
+        const finish = () => {
+            this.events.onStatus(`Sent ${file.name}`);
+            this.outgoing = null;
+            this.offerNext();
+        };
 
         reader.onload = (e) => {
             if (this.dc && this.dc.readyState === 'open') {
@@ -124,6 +225,8 @@ class PeerConnection {
                 offset += CHUNK_SIZE;
                 if (offset < file.size) {
                     readSlice();
+                } else {
+                    finish();
                 }
             }
         };
@@ -137,8 +240,32 @@ class PeerConnection {
             reader.readAsArrayBuffer(slice);
         };
 
-        readSlice();
+        if (file.size === 0) {
+            finish();
+        } else {
+            readSlice();
+        }
     }
+}
+
+/** Checks the shape of a peer's file offer; returns null if it's malformed. */
+function parseOffer(data: any): FileOffer | null {
+    if (typeof data.id !== 'string' || data.id.length > 64) return null;
+    if (typeof data.name !== 'string' || data.name.length === 0 || data.name.length > 255) return null;
+    if (!Number.isSafeInteger(data.size) || data.size < 0) return null;
+    const mime = typeof data.mime === 'string' && data.mime.length <= 255 ? data.mime : '';
+    return { id: data.id, name: data.name, size: data.size, mime };
+}
+
+function formatBytes(bytes: number): string {
+    const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+    let value = bytes;
+    let unit = 0;
+    while (value >= 1000 && unit < units.length - 1) {
+        value /= 1000;
+        unit++;
+    }
+    return unit === 0 ? `${bytes} bytes` : `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
 }
 
 class QuickshareApp {
@@ -147,11 +274,18 @@ class QuickshareApp {
     private connections: Map<string, PeerConnection> = new Map();
     private roomId: string | null = null;
     private pingTimer: ReturnType<typeof setInterval> | null = null;
+    /** Peers the user blocked. Their signals are ignored and they aren't listed. */
+    private blocked: Set<string> = new Set();
+    /** Latest transfer status per peer, shown on their card. */
+    private statuses: Map<string, string> = new Map();
+    /** Incoming offers waiting for the user to answer, oldest first. */
+    private offerPrompts: { peerId: string; offer: FileOffer }[] = [];
 
     constructor() {
         this.connect();
         this.setupModal();
         this.setupScanner();
+        this.setupReceivePrompt();
         // Back/forward after a scanned room switch: follow the URL's room
         window.addEventListener('popstate', () => this.reconnect());
     }
@@ -224,6 +358,7 @@ class QuickshareApp {
                 this.removePeer(data.id);
                 break;
             case 'signal':
+                if (this.blocked.has(data.from)) break;
                 this.getOrCreateConnection(data.from).handleSignal(data.signal);
                 break;
         }
@@ -364,6 +499,9 @@ class QuickshareApp {
         this.connections.forEach((conn) => conn.close());
         this.connections.clear();
         this.peers.clear();
+        this.statuses.clear();
+        this.offerPrompts = [];
+        this.showNextOffer();
         this.roomId = null;
         this.render();
 
@@ -377,56 +515,137 @@ class QuickshareApp {
     }
 
     private addPeer(peer: Peer) {
+        if (this.blocked.has(peer.id)) return;
         this.peers.set(peer.id, peer);
         this.render();
     }
 
     private removePeer(id: string) {
         this.peers.delete(id);
+        this.statuses.delete(id);
+        this.connections.get(id)?.close();
         this.connections.delete(id);
+        this.dropOffersFrom(id);
         this.render();
+    }
+
+    /** Hides a peer and refuses anything further from them, until they rejoin under a new ID. */
+    private blockPeer(id: string) {
+        this.blocked.add(id);
+        this.removePeer(id);
     }
 
     private getOrCreateConnection(peerId: string): PeerConnection {
         if (!this.connections.has(peerId)) {
             const conn = new PeerConnection(
-                peerId,
                 (signal) => this.ws?.send(JSON.stringify({ type: 'signal', to: peerId, signal })),
-                (blob, name) => this.download(blob, name)
+                {
+                    onOffer: (offer) => {
+                        this.offerPrompts.push({ peerId, offer });
+                        if (this.offerPrompts.length === 1) this.showNextOffer();
+                    },
+                    onFileReceived: (blob, name) => this.download(blob, name),
+                    onStatus: (text) => {
+                        this.statuses.set(peerId, text);
+                        this.render();
+                    },
+                }
             );
             this.connections.set(peerId, conn);
         }
         return this.connections.get(peerId)!;
     }
 
-    private render() {
-        const container = document.getElementById('peers-container')!;
-        if (!container) return;
-        if (this.peers.size === 0) {
-            container.innerHTML = '<p>Searching for peers...</p>';
+    private setupReceivePrompt() {
+        const answer = (accept: boolean, block = false) => {
+            const prompt = this.offerPrompts.shift();
+            if (!prompt) return;
+            if (block) {
+                this.connections.get(prompt.peerId)?.respondToOffer(prompt.offer.id, false);
+                this.blockPeer(prompt.peerId);
+            } else {
+                this.connections.get(prompt.peerId)?.respondToOffer(prompt.offer.id, accept);
+            }
+            this.showNextOffer();
+        };
+        document.getElementById('receive-accept-btn')?.addEventListener('click', () => answer(true));
+        document.getElementById('receive-decline-btn')?.addEventListener('click', () => answer(false));
+        document.getElementById('receive-block-btn')?.addEventListener('click', () => answer(false, true));
+    }
+
+    /** Shows the oldest unanswered offer, or hides the prompt if there are none. */
+    private showNextOffer() {
+        const modal = document.getElementById('receive-modal');
+        if (!modal) return;
+        const prompt = this.offerPrompts[0];
+        if (!prompt) {
+            modal.classList.remove('open');
             return;
         }
-        container.innerHTML = '';
-        this.peers.forEach(peer => {
+        const senderName = this.peers.get(prompt.peerId)?.name ?? 'A nearby device';
+        document.getElementById('receive-sender')!.textContent = senderName;
+        document.getElementById('receive-file-name')!.textContent = prompt.offer.name;
+        document.getElementById('receive-file-size')!.textContent = formatBytes(prompt.offer.size);
+        modal.classList.add('open');
+        (document.getElementById('receive-decline-btn') as HTMLButtonElement | null)?.focus();
+    }
+
+    /** Forgets unanswered offers from a peer that left or was blocked. */
+    private dropOffersFrom(peerId: string) {
+        const wasShowing = this.offerPrompts[0]?.peerId === peerId;
+        this.offerPrompts = this.offerPrompts.filter((p) => p.peerId !== peerId);
+        if (wasShowing) this.showNextOffer();
+    }
+
+    private render() {
+        const container = document.getElementById('peers-container');
+        if (!container) return;
+        if (this.peers.size === 0) {
+            const p = document.createElement('p');
+            p.textContent = 'Searching for peers...';
+            container.replaceChildren(p);
+            return;
+        }
+        // Peer names come from the server and statuses include file names
+        // from peers: build the cards with textContent, never innerHTML.
+        const cards = Array.from(this.peers.values()).map((peer) => {
             const card = document.createElement('div');
             card.className = 'peer-card';
-            card.innerHTML = `
-                <div class="peer-icon">📱</div>
-                <div class="peer-name">${peer.name}</div>
-                <input type="file" id="file-${peer.id}" style="display: none" />
-                <button class="send-btn">Send File</button>
-            `;
-            card.querySelector('.send-btn')?.addEventListener('click', () => {
-                (card.querySelector(`#file-${peer.id}`) as HTMLInputElement).click();
+
+            const icon = document.createElement('div');
+            icon.className = 'peer-icon';
+            icon.textContent = '📱';
+
+            const name = document.createElement('div');
+            name.className = 'peer-name';
+            name.textContent = peer.name;
+
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.hidden = true;
+            input.addEventListener('change', () => {
+                const file = input.files?.[0];
+                if (file) this.getOrCreateConnection(peer.id).sendFile(file);
+                input.value = '';
             });
-            card.querySelector(`#file-${peer.id}`)?.addEventListener('change', (e) => {
-                const file = (e.target as HTMLInputElement).files?.[0];
-                if (file) {
-                    this.getOrCreateConnection(peer.id).sendFile(file);
-                }
-            });
-            container.appendChild(card);
+
+            const sendBtn = document.createElement('button');
+            sendBtn.className = 'send-btn';
+            sendBtn.textContent = 'Send File';
+            sendBtn.addEventListener('click', () => input.click());
+
+            for (const el of [icon, name, input, sendBtn]) card.appendChild(el);
+
+            const status = this.statuses.get(peer.id);
+            if (status) {
+                const statusEl = document.createElement('div');
+                statusEl.className = 'peer-status';
+                statusEl.textContent = status;
+                card.appendChild(statusEl);
+            }
+            return card;
         });
+        container.replaceChildren(...cards);
     }
 
     private download(blob: Blob, name: string) {
