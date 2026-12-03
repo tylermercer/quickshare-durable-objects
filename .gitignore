@@ -31,3 +31,6 @@ pnpm-debug.log*
 worker-configuration.d.ts
 # local Worker secrets
 .dev.vars
+
+# Playwright MCP browser-testing output
+.playwright-mcp/
