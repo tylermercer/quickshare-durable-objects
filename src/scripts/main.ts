@@ -1,5 +1,6 @@
 import { QrScanner, extractRoomId } from './qrScanner';
 import { tossBottle, washAshore } from './bottles';
+import { isPrDeploy } from '@utils/env';
 
 /** Close code the server uses when a `?room=` link has no valid signature. */
 const INVALID_ROOM_CLOSE_CODE = 4400;
@@ -8,6 +9,16 @@ const ROOM_FULL_CLOSE_CODE = 4503;
 /** Reconnect delays double after each failed attempt, between these bounds. */
 const RECONNECT_BASE_MS = 3000;
 const RECONNECT_MAX_MS = 60_000;
+
+/**
+ * On PR deploys, this device is listed as its own peer so a change can be
+ * tried with one device. Sending to it goes through a WebRTC connection
+ * looped back inside this tab: SELF_PEER_ID is the sending side (the card),
+ * SELF_ECHO_ID the receiving side (it has no card). Neither is a real
+ * signaling ID, which are UUIDs.
+ */
+const SELF_PEER_ID = 'self';
+const SELF_ECHO_ID = 'self-echo';
 
 type Peer = {
     id: string;
@@ -527,6 +538,7 @@ class QuickshareApp {
                     this.roomId = data.roomId;
                     this.updateShareUrl();
                 }
+                if (isPrDeploy) this.addPeer({ id: SELF_PEER_ID, name: `${data.name} (this device)` });
                 data.peers.forEach((p: Peer) => this.addPeer(p));
                 break;
             case 'peer-joined':
@@ -709,6 +721,12 @@ class QuickshareApp {
     }
 
     private removePeer(id: string) {
+        if (id === SELF_ECHO_ID) id = SELF_PEER_ID;
+        if (id === SELF_PEER_ID) {
+            this.connections.get(SELF_ECHO_ID)?.close();
+            this.connections.delete(SELF_ECHO_ID);
+            this.dropOffersFrom(SELF_ECHO_ID);
+        }
         this.peers.delete(id);
         this.statuses.delete(id);
         this.connections.get(id)?.close();
@@ -724,25 +742,59 @@ class QuickshareApp {
     }
 
     private getOrCreateConnection(peerId: string): PeerConnection {
-        if (!this.connections.has(peerId)) {
-            const conn = new PeerConnection(
-                (signal) => this.ws?.send(JSON.stringify({ type: 'signal', to: peerId, signal })),
-                {
-                    onOffer: (offer) => {
-                        this.offerPrompts.push({ peerId, offer });
-                        if (this.offerPrompts.length === 1) this.showNextOffer();
-                    },
-                    onFileReceived: (blob, name) => this.download(blob, name),
-                    onReceiveComplete: (name) => void washAshore(name),
-                    onStatus: (text) => {
-                        this.statuses.set(peerId, text);
-                        this.render();
-                    },
-                }
-            );
-            this.connections.set(peerId, conn);
+        let conn = this.connections.get(peerId);
+        if (conn) return conn;
+        if (peerId === SELF_PEER_ID || peerId === SELF_ECHO_ID) {
+            this.createLoopback();
+            return this.connections.get(peerId)!;
         }
-        return this.connections.get(peerId)!;
+        conn = this.createConnection(peerId, (signal) =>
+            this.ws?.send(JSON.stringify({ type: 'signal', to: peerId, signal }))
+        );
+        this.connections.set(peerId, conn);
+        return conn;
+    }
+
+    /**
+     * A connection whose events land on `peerId`'s card and prompts. Status
+     * goes to `statusPeerId`, which is the same peer except on the loopback.
+     */
+    private createConnection(
+        peerId: string,
+        sendSignal: (signal: any) => void,
+        statusPeerId = peerId
+    ): PeerConnection {
+        return new PeerConnection(sendSignal, {
+            onOffer: (offer) => {
+                this.offerPrompts.push({ peerId, offer });
+                if (this.offerPrompts.length === 1) this.showNextOffer();
+            },
+            onFileReceived: (blob, name) => this.download(blob, name),
+            onReceiveComplete: (name) => void washAshore(name),
+            onStatus: (text) => {
+                this.statuses.set(statusPeerId, text);
+                this.render();
+            },
+        });
+    }
+
+    /** Connects the two ends of the PR-deploy loopback straight to each other. */
+    private createLoopback() {
+        // Hand each side's signals to the other in order, one at a time: an
+        // ICE candidate must not be added before the description it follows.
+        const relay = (to: string) => {
+            let queue = Promise.resolve();
+            return (signal: any) => {
+                queue = queue
+                    .then(() => this.connections.get(to)?.handleSignal(signal))
+                    .catch((err) => console.error('Loopback signaling failed', err));
+            };
+        };
+        this.connections.set(SELF_PEER_ID, this.createConnection(SELF_PEER_ID, relay(SELF_ECHO_ID)));
+        this.connections.set(
+            SELF_ECHO_ID,
+            this.createConnection(SELF_ECHO_ID, relay(SELF_PEER_ID), SELF_PEER_ID)
+        );
     }
 
     private setupReceivePrompt() {
@@ -789,7 +841,8 @@ class QuickshareApp {
             modal.classList.remove('open');
             return;
         }
-        const senderName = this.peers.get(prompt.peerId)?.name ?? 'A nearby device';
+        const senderId = prompt.peerId === SELF_ECHO_ID ? SELF_PEER_ID : prompt.peerId;
+        const senderName = this.peers.get(senderId)?.name ?? 'A nearby device';
         document.getElementById('receive-sender')!.textContent = senderName;
         document.getElementById('receive-file-name')!.textContent = prompt.offer.name;
         document.getElementById('receive-file-size')!.textContent = formatBytes(prompt.offer.size);

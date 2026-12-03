@@ -74,6 +74,8 @@ jobs:
         id: build_site
         env:
           PUBLIC_COMMIT_HASH: ${{ github.sha }}
+          # Turns on PR-deploy-only behavior in the client (src/utils/env.ts)
+          IS_PR_DEPLOY: ${{ github.event_name == 'pull_request' }}
         run: |
           pnpm install --frozen-lockfile
           pnpm build
