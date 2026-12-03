@@ -45,6 +45,12 @@ export function createExports(manifest: SSRManifest) {
           if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
             return new Response('Expected Upgrade: websocket', { status: 426 });
           }
+          // Browsers send Origin on every WebSocket handshake and don't apply
+          // CORS to them, so without this check any website could open a
+          // socket from its visitors' browsers and join their network's room.
+          if (request.headers.get('Origin') !== url.origin) {
+            return new Response('Forbidden', { status: 403 });
+          }
           const secret = env.ROOM_SECRET;
           if (!secret) {
             console.error('ROOM_SECRET is not set; refusing signaling connections.');
