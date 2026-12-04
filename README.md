@@ -69,7 +69,7 @@ To keep one client from flooding a room or running up the Durable Object bill:
 
 ### Room secret
 
-The Worker signs room tokens with the `ROOM_SECRET` secret and refuses signaling connections without it. For local development with `wrangler dev`, copy `.dev.vars.example` to `.dev.vars`.
+The Worker signs room tokens with the `ROOM_SECRET` secret and refuses signaling connections without it. For local development with `wrangler dev`, copy `example.dev.vars` to `.dev.vars`.
 
 For deployed Workers, set it once for production and once for the Previews base configuration (new PR Previews copy it when they're created):
 
