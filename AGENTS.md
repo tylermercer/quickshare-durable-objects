@@ -16,7 +16,7 @@ The `astro.config.mjs` file contains the Astro project configuration. Key things
 
 - **Output Mode**: The site is server-rendered (`output: "server"`).
 - **Adapter**: It uses the `@astrojs/cloudflare` adapter for deployment. The Worker's entry is `src/worker-entry.ts` (`main` in `wrangler.jsonc`): it handles `/api/signaling` itself, exports the `SignalingServer` Durable Object, and passes every other request to Astro through the adapter's `handle`. `astro dev` runs it in workerd too, so the Durable Object works in development.
-- **Markdown**: A custom `remark-emdash` plugin is used to turn triple-hyphens into emdashes.
+- **Markdown**: Markdown is processed by [Sätteri](https://github.com/bruits/satteri) (`@astrojs/markdown-satteri`), not remark. Its options and plugins are in `src/markdownOptions.ts`, which `src/markdownOptions.test.ts` renders sample Markdown with. Smart punctuation turns `---` into an em dash and `--` into an en dash. Sätteri plugins are written with `defineMdastPlugin`/`defineHastPlugin` from `satteri`, not as remark or rehype plugins.
 - **Vite Configuration**: Includes settings for raw font loading (used for OG images), and SSR external dependencies (to allow OG image generation at build time)
 
 ## Icons (`pnpm icons`)
@@ -77,6 +77,8 @@ Vitest, with tests beside the code they test (`<name>.test.ts`). `vitest.config.
 - **Don't read env files**: `.env*` and `.dev.vars` hold secrets, and `.claude/settings.json` denies reading them. To find out which variables exist, read the code that uses them, not the files. `example.dev.vars` (placeholder values, readable) lists the Worker's secrets.
 - **No `not_found_handling` in `wrangler.jsonc`**: with it set, browser navigations that match no static file skip the Worker, so the server-rendered `/` would get the 404 page. Astro's handler serves `src/pages/404.astro` (prerendered) for missing pages instead.
 - **Astro sessions are off** (`session: false` in `astro.config.mjs`), because the Cloudflare adapter's `SESSION` KV binding stops Workers Previews from deploying. To use sessions, turn them back on and give previews their own KV namespace under `previews` in `wrangler.jsonc`.
+- **Sätteri tests need the `node` environment**: Sätteri's buffers don't work across jsdom's realm, so put `// @vitest-environment node` at the top of tests that call Sätteri.
+- **Cloning Sätteri nodes**: Sätteri nodes hold references `structuredClone` can't copy; deep-clone them with `JSON.parse(JSON.stringify(node))`.
 
 ## Astroflare
 
