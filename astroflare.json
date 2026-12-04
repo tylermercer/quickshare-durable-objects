@@ -24,6 +24,7 @@
     "0021-pwa-icons-manifest": "applied-differently",
     "0022-sitemap": "applied",
     "0023-dev-hostname": "applied",
-    "0024-service-worker-offline": "applied"
+    "0024-service-worker-offline": "applied",
+    "0025-worktree-script": "applied-differently"
   }
 }

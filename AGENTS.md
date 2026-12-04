@@ -80,6 +80,15 @@ Gate unfinished features with flags. Set each flag's level in `src/featureFlagLe
 
 Vitest, with tests beside the code they test (`<name>.test.ts`). `vitest.config.ts` maps the import aliases, and stands in for Astro's `astro:env/client` with `tests/mocks/astro-env-client.ts`. It also runs the `lib` submodule's tests.
 
+## Working in Git Worktrees
+
+A fresh worktree can't build without setup: it lacks the untracked `.env*` and `.dev.vars` files, the `lib` submodule and `node_modules`.
+
+- **New worktree:** `pnpm worktree new <path> <branch> [<base>]` adds the worktree, creating `<branch>` from `<base>` (default `origin/main`) unless it exists, and then sets it up.
+- **Worktree made another way** (for example by an agent tool): run `pnpm worktree setup` inside it.
+
+Setup symlinks the main checkout's untracked `.env*` and `.dev.vars*` files, checks out `lib`, and runs `pnpm install --frozen-lockfile`.
+
 ## Known Gotchas
 
 - **Don't read env files**: `.env*` and `.dev.vars` hold secrets, and `.claude/settings.json` denies reading them. To find out which variables exist, read the code that uses them, not the files. `example.dev.vars` (placeholder values, readable) lists the Worker's secrets.
