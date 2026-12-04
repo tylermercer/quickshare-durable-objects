@@ -29,8 +29,16 @@ pnpm-debug.log*
 # wrangler
 .wrangler/
 worker-configuration.d.ts
-# local Worker secrets
+
+# local secrets
+.env.local
 .dev.vars
 
-# Playwright MCP browser-testing output
+# Claude-created worktrees
+.claude/worktrees/
+
+# Logs and page snapshots from the Playwright MCP browser tool
 .playwright-mcp/
+
+# Local scratch notes (not committed)
+scratch/
