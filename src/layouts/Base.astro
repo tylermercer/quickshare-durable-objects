@@ -75,6 +75,7 @@ const schemas = isHomePage && Astro.site
 		<link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
 		<link rel="apple-touch-icon" href="/icons/apple-touch-icon-180x180.png" />
 		<link rel="manifest" href="/manifest.webmanifest" />
+		<link rel="sitemap" href="/sitemap-index.xml" />
 		<meta name="apple-mobile-web-app-title" content={SITE_NAME} />
 		{schemas.length > 0 && <script type="application/ld+json" set:html={toJsonLd(schemas)} />}
 		<slot name="head" />

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://quickshare.tylermercer.net/sitemap-index.xml
