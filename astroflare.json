@@ -6,6 +6,7 @@
     "0003-claude-settings-deny-env": "applied",
     "0004-lib-submodule-update": "applied",
     "0005-wrangler-config-refresh": "applied-differently",
+    "0006-astro-sessions-off": "applied",
     "0007-type-checking": "applied-differently",
     "0018-theme-color-meta": "applied",
     "0020-robots-ai-crawlers": "declined",
