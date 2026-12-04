@@ -53,3 +53,10 @@ The `src/pages` directory is where Astro's file-based routing happens. Each `.as
 - **Static Routes**: Files like `src/pages/index.astro` create routes corresponding to their path (e.g., `/`).
 - **Dynamic Routes**: The project uses dynamic routes for content collections. For example, `src/pages/posts/[slug].astro` generates pages for individual blog posts. The `getStaticPaths` function in these files is responsible for determining which paths are generated at build time.
 - **API Routes**: Files in `src/pages/api/` are used to create API endpoints. For example, `src/pages/api/submit-form.ts`.
+
+## Astroflare
+
+This site was made from the [Astroflare](https://github.com/tylermercer/astro-cloudflare-starter) template. `astroflare.json` records which of the template's upgrade recipes the site has.
+
+- **To bring in features added to Astroflare since:** follow `upgrades/README.md` in the template repo.
+- **To remove a feature that came from Astroflare:** follow "Removing a feature" in that same file, and mark the feature's recipe `declined` in `astroflare.json` so a later upgrade doesn't add it back.
