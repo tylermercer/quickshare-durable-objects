@@ -1,11 +1,11 @@
 // @ts-check
 import cloudflare from "@astrojs/cloudflare";
 import { defineConfig, envField } from 'astro/config';
-import { unified } from '@astrojs/markdown-remark';
+import { satteri } from '@astrojs/markdown-satteri';
 import { generateRadixColorsSassFunctions } from "./lib/plugins/sass/radix-ui-colors/generateRadixColorsSassCustomFunction";
-import remarkEmdash from './lib/plugins/remark/emdash.js';
 import rawFonts from './lib/plugins/vite/rawFonts.js';
 import serviceWorker from './src/integrations/serviceWorker.ts';
+import { markdownOptions } from './src/markdownOptions.ts';
 
 // https://astro.build/config
 export default defineConfig({
@@ -28,8 +28,9 @@ export default defineConfig({
     },
   },
   markdown: {
-    processor: unified(),
-    remarkPlugins: [remarkEmdash],
+    // Sätteri, not remark: GFM and smart punctuation are built in. Options and plugins are in
+    // src/markdownOptions.ts.
+    processor: satteri(markdownOptions),
   },
   vite: {
     plugins: [rawFonts(['.woff'])],
