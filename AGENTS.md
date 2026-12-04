@@ -57,6 +57,7 @@ The `src/pages` directory is where Astro's file-based routing happens. Each `.as
 ## Known Gotchas
 
 - **Don't read env files**: `.env*` and `.dev.vars` hold secrets, and `.claude/settings.json` denies reading them. To find out which variables exist, read the code that uses them, not the files. `example.dev.vars` (placeholder values, readable) lists the Worker's secrets.
+- **No `not_found_handling` in `wrangler.jsonc`**: with it set, browser navigations that match no static file skip the Worker, so the server-rendered `/` would get the 404 page. Astro's handler serves `src/pages/404.astro` (prerendered) for missing pages instead.
 
 ## Astroflare
 
