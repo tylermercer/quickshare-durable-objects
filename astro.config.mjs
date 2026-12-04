@@ -4,7 +4,6 @@ import sitemap from '@astrojs/sitemap';
 import { defineConfig, envField } from 'astro/config';
 import { satteri } from '@astrojs/markdown-satteri';
 import { generateRadixColorsSassFunctions } from "./lib/plugins/sass/radix-ui-colors/generateRadixColorsSassCustomFunction";
-import rawFonts from './lib/plugins/vite/rawFonts.js';
 import serviceWorker from './src/integrations/serviceWorker.ts';
 import devHostname from './src/integrations/devHostname.ts';
 import { markdownOptions } from './src/markdownOptions.ts';
@@ -15,7 +14,12 @@ export default defineConfig({
   // The production URL, for canonical links and link previews.
   site: 'https://quickshare.tylermercer.net',
   output: 'server',
-  adapter: cloudflare(),
+  adapter: cloudflare({
+    // Prerender static pages in Node rather than workerd, so build-time code can use Node: the
+    // Open Graph images (src/pages/og-images/) render with sharp and read their fonts from disk.
+    // Server-rendered routes still run in workerd.
+    prerenderEnvironment: 'node',
+  }),
   // The site doesn't use Astro sessions. Without this, the Cloudflare adapter adds a SESSION KV
   // binding, which Workers Previews (`wrangler preview`) can't deploy because previews don't
   // inherit production bindings. Remove it if you start using sessions, and give previews their
@@ -47,7 +51,6 @@ export default defineConfig({
     processor: satteri(markdownOptions),
   },
   vite: {
-    plugins: [rawFonts(['.woff'])],
     ssr: {
       external: [
         'astro/container',

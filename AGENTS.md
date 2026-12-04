@@ -49,7 +49,7 @@ The `astro.config.mjs` file contains the Astro project configuration. Key things
 - **Output Mode**: The site is server-rendered (`output: "server"`).
 - **Adapter**: It uses the `@astrojs/cloudflare` adapter for deployment. The Worker's entry is `src/worker-entry.ts` (`main` in `wrangler.jsonc`): it handles `/api/signaling` itself, exports the `SignalingServer` Durable Object, and passes every other request to Astro through the adapter's `handle`. `astro dev` runs it in workerd too, so the Durable Object works in development.
 - **Markdown**: Markdown is processed by [Sätteri](https://github.com/bruits/satteri) (`@astrojs/markdown-satteri`), not remark. Its options and plugins are in `src/markdownOptions.ts`, which `src/markdownOptions.test.ts` renders sample Markdown with. Smart punctuation turns `---` into an em dash and `--` into an en dash. Sätteri plugins are written with `defineMdastPlugin`/`defineHastPlugin` from `satteri`, not as remark or rehype plugins.
-- **Vite Configuration**: Includes settings for raw font loading (used for OG images), and SSR external dependencies (to allow OG image generation at build time)
+- **Vite Configuration**: Includes SSR external dependencies (to allow OG image generation at build time)
 
 ## Icons (`pnpm icons`)
 
@@ -96,7 +96,16 @@ The `src/pages` directory is where Astro's file-based routing happens. Each `.as
 
 ## Page Metadata
 
-`src/layouts/Base.astro` writes each page's `<title>`, description, canonical link, and Open Graph and Twitter tags for link previews. Pass `title` (the page's own; the site name is added, and the home page leaves it out), `description` (defaults to `SITE_DESCRIPTION` in `src/site.ts`), and for pages with a preview image, `image` and `imageAlt`. Pass `noindex` for pages that shouldn't be in search results, such as the 404 page. Also add their paths to `UNLISTED_PATHS` in `src/utils/isSitemapPage.ts`, so `@astrojs/sitemap` leaves them out of the sitemap. The sitemap only finds prerendered pages: list server-rendered ones under `customPages` in `astro.config.mjs`, as the home page is. Canonical links use `site` in `astro.config.mjs`, the production URL.
+`src/layouts/Base.astro` writes each page's `<title>`, description, canonical link, and Open Graph and Twitter tags for link previews. Pass `title` (the page's own; the site name is added, and the home page leaves it out), `description` (defaults to `SITE_DESCRIPTION` in `src/site.ts`), and `image` and `imageAlt` for a page with its own preview image (otherwise it gets a generated one: see below). Pass `noindex` for pages that shouldn't be in search results, such as the 404 page. Also add their paths to `UNLISTED_PATHS` in `src/utils/isSitemapPage.ts`, so `@astrojs/sitemap` leaves them out of the sitemap. The sitemap only finds prerendered pages: list server-rendered ones under `customPages` in `astro.config.mjs`, as the home page is. Canonical links use `site` in `astro.config.mjs`, the production URL.
+
+## Open Graph Images
+
+Every page that isn't `noindex` gets a generated 1200×630 link preview image, unless it passes its own `image`. `src/pages/og-images/[...page].png.ts` renders one at build time for each page in `ogImagePages()` (`src/pages/og-images/_og-utils/pages.ts`), at `ogImagePath()` from `src/utils/ogImagePath.ts` (`/og-images/home.png`), and other pages use the home page's. To give a page its own, add it to `ogImagePages()` with its path, title and description. The route sets `prerender = true`, since the site is server-rendered by default.
+
+- **Design:** `_og-utils/OgImage.astro`, rendered to PNG by Satori with `lib/og-image/OgImageRenderer.ts`. Satori supports only some CSS (every element is a flexbox, no custom properties), so `_og-utils/renderer.ts` passes in the light theme's colors (copied from `Base.astro`: keep them in step), the app icon and the site's name. It reads Inter from Fontsource's static `.woff` files, since Satori can't read `.woff2` or the system font the site uses. Open `/og-images/home.png` in `astro dev` to see a change.
+- **Cache:** images are cached in `assets-cache/og-images`, keyed on their text, the template's source, the icon, the site's name and its colors, so changing any of them renders them again.
+- **Node at build time:** rendering needs `sharp` and `fs`, so `astro.config.mjs` sets the Cloudflare adapter's `prerenderEnvironment: 'node'`. Prerendered routes can use Node; server-rendered routes still run in workerd.
+- **Service worker:** `src/integrations/serviceWorker.ts` leaves `/og-images/` out of the precache, since the app never shows them.
 
 ## Structured Data (schema.org)
 

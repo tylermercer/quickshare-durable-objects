@@ -29,6 +29,8 @@ export default function serviceWorker(): AstroIntegration {
           url.startsWith("/_worker.js/") ||
           url.startsWith("/.") ||
           url.endsWith(".map") ||
+          // Link preview images, for other sites to fetch: the app never shows them.
+          url.startsWith("/og-images/") ||
           ["/_routes.json", "/_headers", "/_redirects"].includes(url);
 
         const assets = files.map(toUrl).filter((url) => !excluded(url)).sort();
