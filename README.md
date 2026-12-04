@@ -108,7 +108,7 @@ npx wrangler deploy
 
 Two GitHub Actions workflows deploy the site:
 - `.github/workflows/prod.yml` type checks, tests, builds and deploys each push to `main` to Cloudflare Workers.
-- `.github/workflows/main.yml` deploys each pull request as a Workers Preview and comments its URL on the PR.
+- `.github/workflows/pr-deploy.yml` deploys each pull request as a Workers Preview and comments its URL on the PR.
 
 Required GitHub repository secrets for automated deployment:
 - `CLOUDFLARE_ACCOUNT_ID`

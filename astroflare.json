@@ -11,6 +11,7 @@
     "0008-environment-helpers": "applied",
     "0009-feature-flags": "applied",
     "0010-production-workflow": "applied",
+    "0011-pr-deploy-workflow": "applied",
     "0018-theme-color-meta": "applied",
     "0020-robots-ai-crawlers": "declined",
     "0021-pwa-icons-manifest": "applied-differently",
