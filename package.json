@@ -9,6 +9,7 @@
     "astro": "astro",
     "test": "vitest run",
     "test:watch": "vitest",
+    "set-pr-demo-path": "bash scripts/set-pr-demo-path.sh",
     "typecheck": "wrangler types --env-file example.dev.vars && astro check && tsc -p tsconfig.worker.json",
     "icons": "node scripts/generate-icons.mjs && pnpm generate-pwa-assets",
     "generate-pwa-assets": "pwa-assets-generator && pwa-assets-generator -c pwa-assets.maskable.config.ts && pwa-assets-generator -c pwa-assets.favicon.config.ts"

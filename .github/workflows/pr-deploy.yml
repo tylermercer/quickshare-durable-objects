@@ -68,8 +68,18 @@ jobs:
           BRANCH: ${{ github.head_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          # The branch slugified
+          # The branch slugified, as in scripts/set-pr-demo-path.sh.
           slug=$(echo "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//')
+          # The page the PR comment links to, if set with `pnpm set-pr-demo-path`.
+          demo_path=""
+          if [[ -f ".env.pr-deploy.${slug}" ]]; then
+            demo_path=$(sed -n 's/^PR_DEPLOY_DEMO_PATH=//p' ".env.pr-deploy.${slug}" | tr -d '"' | head -1)
+          fi
+          if [[ -n "$demo_path" && "$demo_path" != /* ]]; then
+            echo "::warning::Ignoring PR_DEPLOY_DEMO_PATH '${demo_path}': it must start with /"
+            demo_path=""
+          fi
+          echo "demo_path=${demo_path}" >> $GITHUB_OUTPUT
           # The Preview's name: the slug cut to 28 characters, the most a Preview name can have.
           preview_name=${slug:0:28}
           preview_name=${preview_name%-}
@@ -107,7 +117,7 @@ jobs:
             echo "::error::wrangler preview did not report a Preview URL"
             exit 1
           fi
-          echo "url=${url}" >> $GITHUB_OUTPUT
+          echo "url=${url%/}" >> $GITHUB_OUTPUT
         env:
           PREVIEW_NAME: ${{ steps.extract_vars.outputs.preview_name }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
@@ -139,6 +149,7 @@ jobs:
             | Name                    | Result |
             | ----------------------- | - |
             | **Preview URL**:        | ${{ steps.deploy.outputs.url }} |
+            | **Demo**:               | ${{ steps.extract_vars.outputs.demo_path && format('{0}{1}', steps.deploy.outputs.url, steps.extract_vars.outputs.demo_path) || 'Not set (`pnpm set-pr-demo-path`)' }} |
             | **Last commit:**        | `${{ steps.extract_vars.outputs.sha_short }}` |
             | **Deployed at**:        | `${{ steps.extract_vars.outputs.datetime }}` |
             | **Pipeline duration**:  | `${{ steps.duration.outputs.duration }}` |
