@@ -106,9 +106,9 @@ npx wrangler deploy
 
 ### GitHub Actions CI/CD
 
-The repository includes a GitHub Actions workflow (`.github/workflows/main.yml`) that automatically:
-- Builds and deploys the `main` branch to Cloudflare Workers upon push.
-- Uploads preview builds with dedicated subdomains for pull requests.
+Two GitHub Actions workflows deploy the site:
+- `.github/workflows/prod.yml` type checks, tests, builds and deploys each push to `main` to Cloudflare Workers.
+- `.github/workflows/main.yml` deploys each pull request as a Workers Preview and comments its URL on the PR.
 
 Required GitHub repository secrets for automated deployment:
 - `CLOUDFLARE_ACCOUNT_ID`
