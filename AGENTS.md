@@ -23,7 +23,9 @@ The `astro.config.mjs` file contains the Astro project configuration. Key things
 
 `scripts/generate-icons.mjs` draws the icon SVGs (`public/favicon.svg`, `public/icons/icon.svg`, `public/icons/icon-square.svg`, `public/icons/icon-maskable.svg`). `pnpm icons` runs it and then `pnpm generate-pwa-assets`, which uses `@vite-pwa/assets-generator` to generate `favicon.ico`, the manifest PNGs and the Apple touch icon from `icon-square.svg` (`pwa-assets.config.ts`) and the maskable icon from `icon-maskable.svg` (`pwa-assets.maskable.config.ts`) into `public/icons/`. Commit the results.
 
-## PR Deploys
+## CI and Deploys
+
+`.github/workflows/prod.yml` deploys each push to `main` to production, after `pnpm typecheck` and `pnpm test` pass.
 
 Pull requests are deployed as Worker Previews by `.github/workflows/main.yml`, which builds them with `IS_PR_DEPLOY=true`. Client code checks `isPrDeploy` from `@utils/env` (see [Environments](#environments)) for behavior that should only happen on PR deploys. To try it locally, run `IS_PR_DEPLOY=true pnpm build` and then `npx wrangler dev`.
 
