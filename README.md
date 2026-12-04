@@ -50,7 +50,7 @@ To keep one client from flooding a room or running up the Durable Object bill:
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) (v20 or higher recommended)
+- [Node.js](https://nodejs.org/) (v24, as in `.nvmrc`)
 - [pnpm](https://pnpm.io/) package manager
 
 ### Installation

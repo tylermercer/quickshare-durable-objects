@@ -1,6 +1,8 @@
 {
   "name": "quickshare",
-  "main": "dist/_worker.js/index.js",
+  // The site's own Worker entry: it routes signaling to the Durable Object and
+  // passes every other request to Astro.
+  "main": "./src/worker-entry.ts",
   "assets": {
     "directory": "./dist",
     // The Astro handler serves static files and 404s through this binding

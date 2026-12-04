@@ -1,6 +1,7 @@
 // @ts-check
 import cloudflare from "@astrojs/cloudflare";
 import { defineConfig, envField } from 'astro/config';
+import { unified } from '@astrojs/markdown-remark';
 import { generateRadixColorsSassFunctions } from "./lib/plugins/sass/radix-ui-colors/generateRadixColorsSassCustomFunction";
 import remarkEmdash from './lib/plugins/remark/emdash.js';
 import rawFonts from './lib/plugins/vite/rawFonts.js';
@@ -9,15 +10,7 @@ import serviceWorker from './src/integrations/serviceWorker.ts';
 // https://astro.build/config
 export default defineConfig({
   output: 'server',
-  adapter: cloudflare({
-    workerEntryPoint: {
-      path: 'src/worker-entry.ts',
-      namedExports: ['SignalingServer']
-    },
-    platformProxy: {
-      enabled: true,
-    }
-  }),
+  adapter: cloudflare(),
   integrations: [serviceWorker()],
   env: {
     schema: {
@@ -26,6 +19,7 @@ export default defineConfig({
     },
   },
   markdown: {
+    processor: unified(),
     remarkPlugins: [remarkEmdash],
   },
   vite: {
