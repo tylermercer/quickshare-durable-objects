@@ -25,7 +25,7 @@ The `astro.config.mjs` file contains the Astro project configuration. Key things
 
 ## PR Deploys
 
-Pull requests are deployed as Worker Previews by `.github/workflows/main.yml`, which builds them with `IS_PR_DEPLOY=true`. Client code checks `isPrDeploy` from `@utils/env` (backed by the `IS_PR_DEPLOY` `astro:env` field in `astro.config.mjs`) for behavior that should only happen on PR deploys. To try it locally, run `IS_PR_DEPLOY=true pnpm build` and then `npx wrangler dev`.
+Pull requests are deployed as Worker Previews by `.github/workflows/main.yml`, which builds them with `IS_PR_DEPLOY=true`. Client code checks `isPrDeploy` from `@utils/env` (see [Environments](#environments)) for behavior that should only happen on PR deploys. To try it locally, run `IS_PR_DEPLOY=true pnpm build` and then `npx wrangler dev`.
 
 Currently, PR deploys list the device itself as a peer ("… (this device)"), so sending can be tested with one device: the transfer goes over a WebRTC connection looped back inside the tab.
 
@@ -53,6 +53,14 @@ The `src/pages` directory is where Astro's file-based routing happens. Each `.as
 - **Static Routes**: Files like `src/pages/index.astro` create routes corresponding to their path (e.g., `/`).
 - **Dynamic Routes**: The project uses dynamic routes for content collections. For example, `src/pages/posts/[slug].astro` generates pages for individual blog posts. The `getStaticPaths` function in these files is responsible for determining which paths are generated at build time.
 - **API Routes**: Files in `src/pages/api/` are used to create API endpoints. For example, `src/pages/api/submit-form.ts`.
+
+## Environments
+
+`src/utils/env.ts` says where the code is running: `appMode` is `local` (`astro dev`), `claude` (a build with `CLAUDE_ENV=true`), `pr` (a pull request's preview deploy, built with `IS_PR_DEPLOY=true`) or `production`, and `isLocalDev`, `isClaudeEnv`, `isPrDeploy` and `isProduction` are shorthands. Use them rather than reading env vars directly. In `astro.config.mjs`, use `src/utils/buildEnv.ts` instead: the `astro:env` modules that `env.ts` reads don't exist while the config loads. Environment variables are declared in `env.schema` in `astro.config.mjs`.
+
+## Tests (`pnpm test`)
+
+Vitest, with tests beside the code they test (`<name>.test.ts`). `vitest.config.ts` maps the import aliases, and stands in for Astro's `astro:env/client` with `tests/mocks/astro-env-client.ts`. It also runs the `lib` submodule's tests.
 
 ## Known Gotchas
 
