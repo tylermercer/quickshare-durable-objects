@@ -31,6 +31,10 @@ The `astro.config.mjs` file contains the Astro project configuration. Key things
 
 Currently, PR deploys list the device itself as a peer ("… (this device)"), so sending can be tested with one device: the transfer goes over a WebRTC connection looped back inside the tab.
 
+## PR Deploy Demo Path
+
+Before opening a pull request, run `pnpm set-pr-demo-path <path>` and commit the file it writes, so the PR's deploy comment links to the page that best shows the change. `<path>` must be a real page on the site that starts with `/`, such as `/`. The file is named after the branch, so parallel PRs don't conflict over it.
+
 ## Type Checking (`pnpm typecheck`)
 
 `pnpm typecheck` (also run in CI) checks two TypeScript programs, because the browser's DOM types and the Workers runtime types declare conflicting globals:
