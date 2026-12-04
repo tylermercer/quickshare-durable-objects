@@ -26,6 +26,10 @@ jobs:
       pull-requests: write
 
     steps:
+      - name: Record workflow start time
+        id: start_time
+        run: echo "start_time=$(date +%s)" >> $GITHUB_OUTPUT
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -110,6 +114,20 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      - name: Calculate pipeline duration
+        id: duration
+        env:
+          START_TIME: ${{ steps.start_time.outputs.start_time }}
+        run: |
+          elapsed=$(( $(date +%s) - START_TIME ))
+          minutes=$((elapsed / 60))
+          seconds=$((elapsed % 60))
+          if [ $minutes -gt 0 ]; then
+            echo "duration=${minutes}m ${seconds}s" >> $GITHUB_OUTPUT
+          else
+            echo "duration=${seconds}s" >> $GITHUB_OUTPUT
+          fi
+
       - name: Add preview URL to pull request
         uses: thollander/actions-comment-pull-request@24bffb9b452ba05a4f3f77933840a6a841d1b32b
         with:
@@ -123,3 +141,4 @@ jobs:
             | **Preview URL**:        | ${{ steps.deploy.outputs.url }} |
             | **Last commit:**        | `${{ steps.extract_vars.outputs.sha_short }}` |
             | **Deployed at**:        | `${{ steps.extract_vars.outputs.datetime }}` |
+            | **Pipeline duration**:  | `${{ steps.duration.outputs.duration }}` |
