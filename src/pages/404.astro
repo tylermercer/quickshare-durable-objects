@@ -1,0 +1,65 @@
+---
+import Base from '@layouts/Base.astro';
+
+// Built to 404.html, which Astro's handler serves for missing pages.
+export const prerender = true;
+---
+
+<Base title="Page not found">
+	<main class="not-found">
+		<img src="/icons/icon.svg" alt="" width="56" height="56" />
+		<p class="code">404</p>
+		<h1>Page not found</h1>
+		<p class="muted">The page you're looking for doesn't exist, or it has moved.</p>
+		<a href="/" class="home-link">Go to Quickshare</a>
+	</main>
+</Base>
+
+<style>
+	.not-found {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+		max-inline-size: 32rem;
+		text-align: center;
+	}
+
+	img {
+		border-radius: 10px;
+	}
+
+	.code {
+		margin: 8px 0 0;
+		font-size: 0.85rem;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		color: var(--primary);
+	}
+
+	h1 {
+		margin: 0;
+		font-size: clamp(1.6rem, 5vw, 2rem);
+		font-weight: 700;
+	}
+
+	.muted {
+		margin: 0;
+		color: var(--text-muted);
+	}
+
+	.home-link {
+		margin-top: 12px;
+		background: var(--primary);
+		color: var(--on-primary);
+		padding: 9px 18px;
+		border-radius: 999px;
+		font-weight: 600;
+		text-decoration: none;
+		transition: background-color 0.15s;
+	}
+
+	.home-link:hover {
+		background: var(--primary-hover);
+	}
+</style>
