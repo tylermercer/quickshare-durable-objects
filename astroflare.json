@@ -1,0 +1,11 @@
+{
+  "template": "https://github.com/tylermercer/astro-cloudflare-starter",
+  "recipes": {
+    "0001-metric-matched-font-fallbacks": "declined",
+    "0007-type-checking": "applied-differently",
+    "0018-theme-color-meta": "applied",
+    "0020-robots-ai-crawlers": "declined",
+    "0021-pwa-icons-manifest": "applied-differently",
+    "0024-service-worker-offline": "applied"
+  }
+}
