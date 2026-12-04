@@ -36,7 +36,8 @@ jobs:
       - name: Cache assets
         uses: actions/cache@v3
         with:
-          path: |
+          path: | # assets-cache is for the site's own build caches, such as rendered OG images
+            assets-cache
             node_modules/.astro
           key: assets-${{ github.run_id }} # Save each run's cache
           restore-keys: | # Restore most recent cache
@@ -71,7 +72,10 @@ jobs:
       - name: Build site
         env:
           PUBLIC_COMMIT_HASH: ${{ github.sha }}
-        run: pnpm build
+        run: |
+          pnpm build
+          # Drop cache entries no build has used in 30 days, before the cache is saved.
+          pnpm prune-assets-cache || echo "::warning::Pruning assets-cache failed"
 
       - name: Deploy to Cloudflare
         # --strict stops the deploy if it would delete or change resources configured in the
