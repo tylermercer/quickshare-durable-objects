@@ -12,10 +12,11 @@
     "generate-pwa-assets": "pwa-assets-generator && pwa-assets-generator -c pwa-assets.maskable.config.ts && pwa-assets-generator -c pwa-assets.favicon.config.ts"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "12.6.12",
+    "@astrojs/cloudflare": "14.4.10",
+    "@astrojs/markdown-remark": "^7.3.10",
     "@radix-ui/colors": "^3.0.0",
     "@wundero/qr-code": "^1.0.5",
-    "astro": "5.18.0",
+    "astro": "7.4.14",
     "bezier-easing": "^2.1.0",
     "colorjs.io": "^0.5.2",
     "immutable": "^5.1.4",
@@ -30,6 +31,6 @@
     "@astrojs/check": "^0.9.12",
     "@vite-pwa/assets-generator": "^2.0.0",
     "typescript": "^6.0.3",
-    "wrangler": "^4.169.0"
+    "wrangler": "^4.170.0"
   }
 }
