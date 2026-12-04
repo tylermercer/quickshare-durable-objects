@@ -58,6 +58,10 @@ The `src/pages` directory is where Astro's file-based routing happens. Each `.as
 
 `src/utils/env.ts` says where the code is running: `appMode` is `local` (`astro dev`), `claude` (a build with `CLAUDE_ENV=true`), `pr` (a pull request's preview deploy, built with `IS_PR_DEPLOY=true`) or `production`, and `isLocalDev`, `isClaudeEnv`, `isPrDeploy` and `isProduction` are shorthands. Use them rather than reading env vars directly. In `astro.config.mjs`, use `src/utils/buildEnv.ts` instead: the `astro:env` modules that `env.ts` reads don't exist while the config loads. Environment variables are declared in `env.schema` in `astro.config.mjs`.
 
+## Feature Flags
+
+Gate unfinished features with flags. Set each flag's level in `src/featureFlagLevels.ts` (`off`, `staging`: on everywhere except production, or `production`), and check it with `isFeatureEnabled('flag-name')` from `src/featureFlags.ts`. Levels are read at build time, so this works in client scripts as well as on pages. For a page that shouldn't exist in production yet, return a 404 from it when its flag is off (or, for a prerendered route, return `[]` from `getStaticPaths()`). When a flag has been at `production` for a while, remove it and its checks.
+
 ## Tests (`pnpm test`)
 
 Vitest, with tests beside the code they test (`<name>.test.ts`). `vitest.config.ts` maps the import aliases, and stands in for Astro's `astro:env/client` with `tests/mocks/astro-env-client.ts`. It also runs the `lib` submodule's tests.
