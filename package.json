@@ -9,6 +9,7 @@
     "astro": "astro",
     "test": "vitest run",
     "test:watch": "vitest",
+    "prune-assets-cache": "tsx scripts/prune-assets-cache.ts",
     "set-pr-demo-path": "bash scripts/set-pr-demo-path.sh",
     "worktree": "bash scripts/worktree.sh",
     "typecheck": "wrangler types --env-file example.dev.vars && astro check && tsc -p tsconfig.worker.json",
@@ -37,6 +38,7 @@
     "@vite-pwa/assets-generator": "^2.0.0",
     "jsdom": "^30.1.3",
     "schema-dts": "^2.1.0",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12",
     "wrangler": "^4.170.0"

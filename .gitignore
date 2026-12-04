@@ -26,6 +26,9 @@ pnpm-debug.log*
 # cache folder
 .cache/
 
+# build caches, such as rendered OG images (saved between CI runs)
+assets-cache/
+
 # wrangler
 .wrangler/
 worker-configuration.d.ts
