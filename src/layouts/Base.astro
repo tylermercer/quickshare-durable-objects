@@ -4,6 +4,8 @@ import { getWebSiteSchema, toJsonLd } from "@utils/schema";
 import { OG_IMAGE_DIMENSIONS, ogImagePath } from "@utils/ogImagePath";
 import { ogImagePages } from "../pages/og-images/_og-utils/pages";
 import type { Thing, WithContext } from "schema-dts";
+// Inter, the variable font (one file per script, loaded only when the page uses it).
+import "@fontsource-variable/inter";
 import { SITE_DESCRIPTION, SITE_NAME } from "../site";
 
 interface Props {
@@ -154,7 +156,7 @@ const schemas = isHomePage && Astro.site
 
 	body {
 		box-sizing: border-box;
-		font-family: -apple-system, system-ui, "Segoe UI", sans-serif;
+		font-family: "Inter Variable", -apple-system, system-ui, "Segoe UI", sans-serif;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
