@@ -22,6 +22,7 @@
     "0019-structured-data": "applied",
     "0020-robots-ai-crawlers": "declined",
     "0021-pwa-icons-manifest": "applied-differently",
+    "0022-sitemap": "applied",
     "0024-service-worker-offline": "applied"
   }
 }

@@ -1,11 +1,13 @@
 // @ts-check
 import cloudflare from "@astrojs/cloudflare";
+import sitemap from '@astrojs/sitemap';
 import { defineConfig, envField } from 'astro/config';
 import { satteri } from '@astrojs/markdown-satteri';
 import { generateRadixColorsSassFunctions } from "./lib/plugins/sass/radix-ui-colors/generateRadixColorsSassCustomFunction";
 import rawFonts from './lib/plugins/vite/rawFonts.js';
 import serviceWorker from './src/integrations/serviceWorker.ts';
 import { markdownOptions } from './src/markdownOptions.ts';
+import isSitemapPage from './src/utils/isSitemapPage.ts';
 
 // https://astro.build/config
 export default defineConfig({
@@ -18,7 +20,13 @@ export default defineConfig({
   // inherit production bindings. Remove it if you start using sessions, and give previews their
   // own KV namespace under `previews` in wrangler.jsonc.
   session: false,
-  integrations: [serviceWorker()],
+  integrations: [
+    serviceWorker(),
+    // Writes sitemap-index.xml, which robots.txt links to. Pages kept out of search engines are
+    // listed in src/utils/isSitemapPage.ts. The sitemap finds only prerendered pages, so the
+    // server-rendered home page is listed by hand.
+    sitemap({ filter: isSitemapPage, customPages: ['https://quickshare.tylermercer.net/'] }),
+  ],
   env: {
     schema: {
       // The commit being built, logged in the browser console. Set by CI.
