@@ -27,7 +27,7 @@ The `astro.config.mjs` file contains the Astro project configuration. Key things
 
 `.github/workflows/prod.yml` deploys each push to `main` to production, after `pnpm typecheck` and `pnpm test` pass.
 
-Pull requests are deployed as Worker Previews by `.github/workflows/main.yml`, which builds them with `IS_PR_DEPLOY=true`. Client code checks `isPrDeploy` from `@utils/env` (see [Environments](#environments)) for behavior that should only happen on PR deploys. To try it locally, run `IS_PR_DEPLOY=true pnpm build` and then `npx wrangler dev`.
+`.github/workflows/pr-deploy.yml` runs the same checks on each pull request, builds it with `IS_PR_DEPLOY=true`, deploys it as a Workers Preview named after the branch (`wrangler preview --name`), and comments the preview URL on the PR. Use `wrangler preview`, not `wrangler versions upload --preview-alias`, which a Worker-scoped API token can't run and which gives no preview URL to a Worker with Durable Objects. Previews get their own Durable Object namespace and rate limiter, under `previews` in `wrangler.jsonc`. Client code checks `isPrDeploy` from `@utils/env` (see [Environments](#environments)) for behavior that should only happen on PR deploys. To try it locally, run `IS_PR_DEPLOY=true pnpm build` and then `npx wrangler dev`.
 
 Currently, PR deploys list the device itself as a peer ("… (this device)"), so sending can be tested with one device: the transfer goes over a WebRTC connection looped back inside the tab.
 
