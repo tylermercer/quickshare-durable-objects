@@ -6,6 +6,7 @@ import { satteri } from '@astrojs/markdown-satteri';
 import { generateRadixColorsSassFunctions } from "./lib/plugins/sass/radix-ui-colors/generateRadixColorsSassCustomFunction";
 import rawFonts from './lib/plugins/vite/rawFonts.js';
 import serviceWorker from './src/integrations/serviceWorker.ts';
+import devHostname from './src/integrations/devHostname.ts';
 import { markdownOptions } from './src/markdownOptions.ts';
 import isSitemapPage from './src/utils/isSitemapPage.ts';
 
@@ -26,6 +27,9 @@ export default defineConfig({
     // listed in src/utils/isSitemapPage.ts. The sitemap finds only prerendered pages, so the
     // server-rendered home page is listed by hand.
     sitemap({ filter: isSitemapPage, customPages: ['https://quickshare.tylermercer.net/'] }),
+    // Prints the dev server's address as quickshare.localhost, so this site's cookies and storage
+    // don't mix with other projects'.
+    devHostname('quickshare'),
   ],
   env: {
     schema: {

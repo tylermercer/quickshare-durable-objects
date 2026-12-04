@@ -87,6 +87,7 @@ Vitest, with tests beside the code they test (`<name>.test.ts`). `vitest.config.
 - **Astro sessions are off** (`session: false` in `astro.config.mjs`), because the Cloudflare adapter's `SESSION` KV binding stops Workers Previews from deploying. To use sessions, turn them back on and give previews their own KV namespace under `previews` in `wrangler.jsonc`.
 - **Sätteri tests need the `node` environment**: Sätteri's buffers don't work across jsdom's realm, so put `// @vitest-environment node` at the top of tests that call Sätteri.
 - **Cloning Sätteri nodes**: Sätteri nodes hold references `structuredClone` can't copy; deep-clone them with `JSON.parse(JSON.stringify(node))`.
+- **`pnpm dev` runs in the background** (Astro 7): it returns once the server is up, and running it again reports the server that's already running. Use `pnpm astro dev logs`, `pnpm astro dev status` and `pnpm astro dev stop`.
 
 ## Astroflare
 

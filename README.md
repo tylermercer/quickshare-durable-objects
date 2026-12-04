@@ -67,6 +67,10 @@ To keep one client from flooding a room or running up the Durable Object bill:
    pnpm dev
    ```
 
+### A dev address of its own
+
+`pnpm dev` prints an address like `http://quickshare.localhost:4321/` as well as `localhost`. Browsers send any `*.localhost` name to your machine, and keep each name's cookies and storage separate, so this site's don't mix with those of other projects you run on the same port.
+
 ### Room secret
 
 The Worker signs room tokens with the `ROOM_SECRET` secret and refuses signaling connections without it. For local development with `wrangler dev`, copy `example.dev.vars` to `.dev.vars`.
