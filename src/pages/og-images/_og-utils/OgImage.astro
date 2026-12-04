@@ -1,0 +1,97 @@
+---
+// The Open Graph image every page shares the design of: the page's title and description under
+// the site's wordmark, on the site's light theme, with the swell along the bottom. Rendered to PNG
+// by Satori (see renderer.ts), which supports a subset of CSS: every element is a flexbox, and
+// there are no custom properties, so the colors come in as props. See DESIGN.md, "Open Graph
+// images".
+import type { OG_IMAGE_COLORS } from './renderer';
+
+export interface Props {
+	title: string;
+	description: string;
+	siteName: string;
+	colors: typeof OG_IMAGE_COLORS;
+	/** The app icon, as a data URL. */
+	iconUrl: string;
+}
+
+export const partial = true;
+
+const { title, description, siteName, colors, iconUrl } = Astro.props;
+
+// The home page's title is the site's name; don't repeat it in the wordmark.
+const showWordmark = title !== siteName;
+const titleSize = title.length > 60 ? 64 : title.length > 30 ? 80 : 96;
+// The site's swell (body::before in Base.astro), four times across.
+const swell =
+	'M0 16 C 37.5 0, 112.5 32, 150 16 S 262.5 0, 300 16 C 337.5 0, 412.5 32, 450 16 S 562.5 0, 600 16 C 637.5 0, 712.5 32, 750 16 S 862.5 0, 900 16 C 937.5 0, 1012.5 32, 1050 16 S 1162.5 0, 1200 16 V48 H0 Z';
+---
+
+<div
+	class="root"
+	style={`background-color: ${colors.bg}; color: ${colors.text}; border-top: 16px solid ${colors.primary};`}
+>
+	<svg class="swell" viewBox="0 0 1200 48" width="1200" height="72" preserveAspectRatio="none">
+		<path fill={colors.wave} fill-opacity="0.08" d={swell} />
+	</svg>
+	{
+		showWordmark && (
+			<div class="wordmark">
+				<img src={iconUrl} width="56" height="56" />
+				<span>{siteName}</span>
+			</div>
+		)
+	}
+	<div class="text">
+		{!showWordmark && <img src={iconUrl} width="128" height="128" />}
+		<h1 class="title" style={`color: ${colors.text}; font-size: ${titleSize}px;`}>{title}</h1>
+		<p class="description" style={`color: ${colors.textMuted};`}>{description}</p>
+	</div>
+</div>
+
+<style is:inline>
+	div {
+		display: flex;
+	}
+	.root {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		flex-direction: column;
+		justify-content: space-between;
+		padding: 64px 80px 104px;
+		font-family: 'Inter';
+	}
+	.swell {
+		position: absolute;
+		left: 0;
+		bottom: 0;
+	}
+	.wordmark {
+		align-items: center;
+		font-size: 40px;
+		font-weight: 700;
+		letter-spacing: -0.01em;
+	}
+	.wordmark span {
+		margin-left: 20px;
+	}
+	.text {
+		flex-direction: column;
+		margin-top: auto;
+	}
+	.title {
+		margin: 32px 0 0;
+		font-weight: 700;
+		line-height: 1.1;
+		letter-spacing: -0.02em;
+		text-wrap: balance;
+	}
+	.description {
+		margin: 28px 0 0;
+		font-size: 36px;
+		line-height: 1.35;
+		display: block;
+		line-clamp: 2;
+	}
+</style>
