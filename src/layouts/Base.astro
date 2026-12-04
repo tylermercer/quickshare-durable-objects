@@ -1,5 +1,7 @@
 ---
 import formatPageTitle from "@utils/formatPageTitle";
+import { getWebSiteSchema, toJsonLd } from "@utils/schema";
+import type { Thing, WithContext } from "schema-dts";
 import { SITE_DESCRIPTION, SITE_NAME } from "../site";
 
 interface Props {
@@ -15,6 +17,8 @@ interface Props {
 	noindex?: boolean | undefined;
 	/** `article` for posts and other dated content; `website` for everything else. */
 	ogType?: 'website' | 'article' | undefined;
+	/** schema.org structured data for the page (see src/utils/schema.ts), rendered as JSON-LD. */
+	schemas?: WithContext<Thing>[] | undefined;
 }
 
 const {
@@ -24,6 +28,7 @@ const {
 	imageAlt,
 	noindex = false,
 	ogType = 'website',
+	schemas: pageSchemas = [],
 } = Astro.props;
 
 const fullTitle = formatPageTitle(title, SITE_NAME);
@@ -31,6 +36,12 @@ const fullTitle = formatPageTitle(title, SITE_NAME);
 // has no canonical address. The query string (such as a shared `?room=` link) is left out.
 const canonicalUrl = noindex ? undefined : new URL(Astro.url.pathname, Astro.site);
 const imageUrl = image ? new URL(image, Astro.site) : undefined;
+
+// The home page also says what the site is.
+const isHomePage = Astro.url.pathname === '/';
+const schemas = isHomePage && Astro.site
+	? [getWebSiteSchema({ name: SITE_NAME, description: SITE_DESCRIPTION, site: Astro.site }), ...pageSchemas]
+	: pageSchemas;
 ---
 
 <!doctype html>
@@ -65,6 +76,7 @@ const imageUrl = image ? new URL(image, Astro.site) : undefined;
 		<link rel="apple-touch-icon" href="/icons/apple-touch-icon-180x180.png" />
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<meta name="apple-mobile-web-app-title" content={SITE_NAME} />
+		{schemas.length > 0 && <script type="application/ld+json" set:html={toJsonLd(schemas)} />}
 		<slot name="head" />
 	</head>
 	<body>
