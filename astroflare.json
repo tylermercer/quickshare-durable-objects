@@ -25,6 +25,7 @@
     "0022-sitemap": "applied",
     "0023-dev-hostname": "applied",
     "0024-service-worker-offline": "applied",
-    "0025-worktree-script": "applied-differently"
+    "0025-worktree-script": "applied-differently",
+    "0026-agents-md-conventions": "applied"
   }
 }

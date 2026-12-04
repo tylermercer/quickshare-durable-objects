@@ -1,5 +1,37 @@
 # Agent Instructions
 
+## Codebase Overview & Directories
+
+- **`src/`**: the Astro site and its Worker:
+  - `pages/`: the home page (`index.astro`, the whole app's UI) and the 404 page.
+  - `layouts/Base.astro`: the `<head>` and base styles every page uses.
+  - `scripts/`: the browser code: `main.ts` (signaling, WebRTC transfers and the UI), `qrScanner.ts` and `bottles.ts` (the message-in-a-bottle animations).
+  - `worker-entry.ts`: the Worker's entry, which handles `/api/signaling`; `lib/SignalingServer.ts`: the Durable Object behind it.
+  - `utils/`: helpers, one per file, with tests beside them.
+  - `integrations/`: Astro integrations used by `astro.config.mjs` (the service worker build, the dev hostname); `service-worker/`: the service worker's template.
+  - `site.ts`: the site's name and description. `featureFlagLevels.ts` and `featureFlags.ts`: feature flags.
+- **`lib/`**: **git submodule** of utilities shared with other sites (Vite and Sass plugins, small helpers). It follows `main`; update it with `git submodule update --remote lib`.
+- **`scripts/`**: development and CI scripts, such as `worktree.sh`, `set-pr-demo-path.sh` and `generate-icons.mjs`.
+- **`tests/`**: the mocks Vitest uses for `astro:*` modules. Unit tests sit next to the code they test, as `*.test.ts`.
+- **`public/`**: static files, including the generated icons, the web app manifest and the vendored QR code component.
+- **`DESIGN.md`**: the site's visual design: its look, colors, type and components. Read it before changing how the site looks, and update it when the design changes.
+
+## TypeScript and Code Conventions
+
+These apply to new and changed code; older code still has some `null` and `any`.
+
+- **Use `undefined` instead of `null`** for optional or missing values, in types, interfaces, schemas and helper functions. (Where a browser API returns `null`, convert it at the boundary.)
+- **No `any`**: explicit `any` and `as any` are disallowed. Use specific types, type-safe parsing, or `unknown` with narrowing.
+
+## Git
+
+- **Never create merge commits.** To bring a branch up to date with `main`, rebase it onto `main` (`git rebase origin/main`) and push with `git push --force-with-lease`. Don't use `git merge`, or `git pull` without `--rebase` or `--ff-only`.
+
+## Styles
+
+- The color tokens and base styles are in `src/layouts/Base.astro`; components style themselves in scoped `<style>` blocks. See `DESIGN.md`.
+- **Avoid `!important`**: override a rule with one that comes later in the source order and has at least the same specificity. (The reduced-motion rule in `Base.astro` is the exception.)
+
 ## tsconfig.json Import Aliases
 
 The `tsconfig.json` file defines import aliases for cleaner and more maintainable import paths. When working with imports, prefer using these aliases:
