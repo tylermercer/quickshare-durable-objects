@@ -9,6 +9,8 @@ import { markdownOptions } from './src/markdownOptions.ts';
 
 // https://astro.build/config
 export default defineConfig({
+  // The production URL, for canonical links and link previews.
+  site: 'https://quickshare.tylermercer.net',
   output: 'server',
   adapter: cloudflare(),
   // The site doesn't use Astro sessions. Without this, the Cloudflare adapter adds a SESSION KV
