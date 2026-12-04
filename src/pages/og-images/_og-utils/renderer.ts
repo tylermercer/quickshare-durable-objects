@@ -8,9 +8,9 @@ import OgImage from './OgImage.astro';
 // The template's source goes into each image's cache key, so editing it renders the images again.
 import templateSource from './OgImage.astro?raw';
 
-// The site uses the system UI font, which Satori can't load, so the images use Inter, a close
-// match, from Fontsource's static .woff files (Satori can't read .woff2), read from node_modules
-// when the images are rendered at build time.
+// Satori reads .woff, .ttf and .otf, but not the .woff2 of the variable Inter the site loads, so
+// the images use Fontsource's static Inter files, read from node_modules when the images are
+// rendered at build time.
 const require = createRequire(import.meta.url);
 const font = (file: string) => readFileSync(require.resolve(`@fontsource/inter/files/${file}`));
 
