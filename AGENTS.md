@@ -34,7 +34,7 @@ Currently, PR deploys list the device itself as a peer ("… (this device)"), so
 `pnpm typecheck` (also run in CI) checks two TypeScript programs, because the browser's DOM types and the Workers runtime types declare conflicting globals:
 
 - `tsconfig.json`, checked by `astro check`: the site and its browser scripts.
-- `tsconfig.worker.json`, checked by `tsc`: `src/worker-entry.ts` and `src/lib/` (the Durable Object), using the runtime types and `Env` that `wrangler types` generates into `worker-configuration.d.ts`. That file is gitignored; the script regenerates it first, taking secrets from `.dev.vars.example` (so add new secrets there) rather than your own `.dev.vars`.
+- `tsconfig.worker.json`, checked by `tsc`: `src/worker-entry.ts` and `src/lib/` (the Durable Object), using the runtime types and `Env` that `wrangler types` generates into `worker-configuration.d.ts`. That file is gitignored; the script regenerates it first, taking secrets from `example.dev.vars` (so add new secrets there) rather than your own `.dev.vars`.
 
 Put new Worker-side modules in `src/lib/`, or add them to `tsconfig.worker.json`'s `include`.
 
@@ -53,6 +53,10 @@ The `src/pages` directory is where Astro's file-based routing happens. Each `.as
 - **Static Routes**: Files like `src/pages/index.astro` create routes corresponding to their path (e.g., `/`).
 - **Dynamic Routes**: The project uses dynamic routes for content collections. For example, `src/pages/posts/[slug].astro` generates pages for individual blog posts. The `getStaticPaths` function in these files is responsible for determining which paths are generated at build time.
 - **API Routes**: Files in `src/pages/api/` are used to create API endpoints. For example, `src/pages/api/submit-form.ts`.
+
+## Known Gotchas
+
+- **Don't read env files**: `.env*` and `.dev.vars` hold secrets, and `.claude/settings.json` denies reading them. To find out which variables exist, read the code that uses them, not the files. `example.dev.vars` (placeholder values, readable) lists the Worker's secrets.
 
 ## Astroflare
 
