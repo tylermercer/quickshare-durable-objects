@@ -27,13 +27,13 @@
     "astro": "7.4.14",
     "bezier-easing": "^2.1.0",
     "colorjs.io": "^0.5.2",
-    "immutable": "^5.1.4",
+    "immutable": "^5.1.8",
     "jsqr": "1.4.0",
     "sass": "^1.63.6",
-    "satori": "^0.12.1",
+    "satori": "^0.33.5",
     "satori-html": "^0.3.2",
     "satteri": "^0.11.7",
-    "sharp": "^0.33.5"
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
@@ -43,6 +43,6 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.175.0"
   }
 }

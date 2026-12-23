@@ -37,13 +37,13 @@ const swell =
 	{
 		showWordmark && (
 			<div class="wordmark">
-				<img src={iconUrl} width="56" height="56" />
+				<img class="wordmark-icon" src={iconUrl} />
 				<span>{siteName}</span>
 			</div>
 		)
 	}
 	<div class="text">
-		{!showWordmark && <img src={iconUrl} width="128" height="128" />}
+		{!showWordmark && <img class="title-icon" src={iconUrl} />}
 		<h1 class="title" style={`color: ${colors.text}; font-size: ${titleSize}px;`}>{title}</h1>
 		<p class="description" style={`color: ${colors.textMuted};`}>{description}</p>
 	</div>
@@ -72,6 +72,15 @@ const swell =
 		font-size: 40px;
 		font-weight: 700;
 		letter-spacing: -0.01em;
+	}
+	/* Satori ignores width and height attributes on an <img>, so size the icons here. */
+	.wordmark-icon {
+		width: 56px;
+		height: 56px;
+	}
+	.title-icon {
+		width: 128px;
+		height: 128px;
 	}
 	.wordmark span {
 		margin-left: 20px;
