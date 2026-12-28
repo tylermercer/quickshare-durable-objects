@@ -104,9 +104,13 @@ type PeerConnectionEvents = {
     onReceiveComplete: (name: string) => void;
     /** Progress and outcome messages for transfers to and from this peer. */
     onStatus: (text: string) => void;
+    /** Called once if the connection fails or never opens. It's unusable: start a new one. */
+    onFailed: () => void;
 };
 
 const CHUNK_SIZE = 16384;
+/** How long a new data channel has to open before we give up on the connection. */
+const CONNECT_TIMEOUT_MS = 15_000;
 
 /**
  * One WebRTC connection to one peer.
@@ -132,6 +136,12 @@ class PeerConnection {
     /** The offer we accepted and are now receiving bytes for. */
     private incoming: (FileOffer & { sink: FileSink; received: number }) | null = null;
 
+    /** Gives up on a data channel we opened that hasn't connected in time. */
+    private connectTimer: ReturnType<typeof setTimeout> | undefined;
+    /** Whether the current data channel has ever opened. */
+    private channelOpened = false;
+    private failed = false;
+
     constructor(sendSignal: (signal: any) => void, events: PeerConnectionEvents) {
         this.sendSignal = sendSignal;
         this.events = events;
@@ -148,9 +158,14 @@ class PeerConnection {
         this.pc.ondatachannel = (e) => {
             this.setupDataChannel(e.channel);
         };
+
+        this.pc.onconnectionstatechange = () => {
+            if (this.pc.connectionState === 'failed') this.fail();
+        };
     }
 
     close() {
+        clearTimeout(this.connectTimer);
         this.dc?.close();
         this.pc.close();
     }
@@ -200,9 +215,14 @@ class PeerConnection {
     private setupDataChannel(dc: RTCDataChannel) {
         this.dc = dc;
         this.dc.binaryType = 'arraybuffer';
+        this.channelOpened = dc.readyState === 'open';
 
         if (dc.readyState === 'open') queueMicrotask(() => this.offerNext());
-        dc.addEventListener('open', () => this.offerNext());
+        dc.addEventListener('open', () => {
+            this.channelOpened = true;
+            clearTimeout(this.connectTimer);
+            this.offerNext();
+        });
         dc.addEventListener('close', () => {
             this.pendingOffer = null;
             this.incoming?.sink.abort();
@@ -305,10 +325,34 @@ class PeerConnection {
         }
         if (this.dc && this.dc.readyState === 'connecting') return; // offerNext() runs on open
 
-        this.setupDataChannel(this.pc.createDataChannel('file-transfer'));
-        const offer = await this.pc.createOffer();
-        await this.pc.setLocalDescription(offer);
-        this.sendSignal({ sdp: this.pc.localDescription });
+        this.events.onStatus('Connecting...');
+        clearTimeout(this.connectTimer);
+        this.connectTimer = setTimeout(() => this.fail(), CONNECT_TIMEOUT_MS);
+        try {
+            this.setupDataChannel(this.pc.createDataChannel('file-transfer'));
+            const offer = await this.pc.createOffer();
+            await this.pc.setLocalDescription(offer);
+            this.sendSignal({ sdp: this.pc.localDescription });
+        } catch (err) {
+            console.error('Could not start a connection', err);
+            this.fail();
+        }
+    }
+
+    /**
+     * Gives up on this connection: drops the files waiting to go and tells
+     * the app, which replaces it with a new one on the next send. The peer
+     * may have gone, or the two devices can't reach each other.
+     */
+    private fail() {
+        if (this.failed) return;
+        this.failed = true;
+        clearTimeout(this.connectTimer);
+        const wasWaitingToSend = !this.channelOpened && (this.outgoing !== null || this.outgoingQueue.length > 0);
+        this.outgoingQueue = [];
+        this.outgoing = null;
+        if (wasWaitingToSend) this.events.onStatus('Could not establish a connection to this device');
+        this.events.onFailed();
     }
 
     /** Offers the next queued file, unless one is already offered or sending. */
@@ -538,6 +582,14 @@ class QuickshareApp {
                     this.roomId = data.roomId;
                     this.updateShareUrl();
                 }
+                // After a reconnect, forget devices that left while we were
+                // disconnected: we missed their peer-left, and signals to
+                // them would go nowhere.
+                const present = new Set<string>(data.peers.map((p: Peer) => p.id));
+                const known = new Set([...this.peers.keys(), ...this.connections.keys()]);
+                for (const id of known) {
+                    if (id !== SELF_PEER_ID && id !== SELF_ECHO_ID && !present.has(id)) this.removePeer(id);
+                }
                 if (isPrDeploy) this.addPeer({ id: SELF_PEER_ID, name: `${data.name} (this device)` });
                 data.peers.forEach((p: Peer) => this.addPeer(p));
                 break;
@@ -764,7 +816,7 @@ class QuickshareApp {
         sendSignal: (signal: any) => void,
         statusPeerId = peerId
     ): PeerConnection {
-        return new PeerConnection(sendSignal, {
+        const conn: PeerConnection = new PeerConnection(sendSignal, {
             onOffer: (offer) => {
                 this.offerPrompts.push({ peerId, offer });
                 if (this.offerPrompts.length === 1) this.showNextOffer();
@@ -775,7 +827,19 @@ class QuickshareApp {
                 this.statuses.set(statusPeerId, text);
                 this.render();
             },
+            onFailed: () => {
+                // Unless it's already been replaced, drop it so the next
+                // send starts a fresh connection.
+                if (this.connections.get(peerId) !== conn) return;
+                const ids = peerId === SELF_PEER_ID || peerId === SELF_ECHO_ID ? [SELF_PEER_ID, SELF_ECHO_ID] : [peerId];
+                for (const id of ids) {
+                    this.connections.get(id)?.close();
+                    this.connections.delete(id);
+                    this.dropOffersFrom(id);
+                }
+            },
         });
+        return conn;
     }
 
     /** Connects the two ends of the PR-deploy loopback straight to each other. */
